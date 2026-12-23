@@ -8,7 +8,8 @@ export interface NativeTrack {
   artist: string;
   albumArtist: string;
   album: string;
-  albumId: number;
+  /** Text, weil die Nummern ab Android 10 größer sind, als JavaScript genau rechnen kann. */
+  albumId: string;
   durationMs: number;
   /** CD * 1000 + Titelnummer. */
   number: number;
@@ -78,7 +79,7 @@ export class Library {
       return found;
     };
 
-    const groups = new Map<number, NativeTrack[]>();
+    const groups = new Map<string, NativeTrack[]>();
     for (const n of native) push(groups, n.albumId, n);
 
     for (const [albumId, members] of groups) {

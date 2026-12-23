@@ -59,6 +59,7 @@ class PlaybackService : Service() {
     private var art: Bitmap? = null
     private var artFor: String? = null
     private var noisyRegistered = false
+    private val stopIdle = Runnable { stopSelf() }
 
     /** Kopfhörer abgezogen oder Bluetooth getrennt: nicht über den Lautsprecher weiterspielen. */
     private val noisyReceiver = object : BroadcastReceiver() {
@@ -92,10 +93,10 @@ class PlaybackService : Service() {
 
     override fun onDestroy() {
         running = null
+        main.removeCallbacks(stopIdle)
         setActive(false)
         session.release()
         worker.shutdown()
-        getSystemService(NotificationManager::class.java).cancel(NOTIFICATION_ID)
         super.onDestroy()
     }
 
@@ -107,6 +108,8 @@ class PlaybackService : Service() {
         now = state
         session.isActive = true
         setActive(state.playing)
+        main.removeCallbacks(stopIdle)
+        if (!state.playing) main.postDelayed(stopIdle, IDLE_LIMIT_MS)
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(
@@ -157,23 +160,13 @@ class PlaybackService : Service() {
                 .putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
                 .build(),
         )
-        val notification = buildNotification(state)
-        if (state.playing) {
-            try {
-                startForeground(NOTIFICATION_ID, notification)
-            } catch (e: IllegalStateException) {
-                // Android 12+ kann das aus dem Hintergrund ablehnen; die Musik läuft trotzdem an.
-                Log.w("Sonora", "Vordergrunddienst abgelehnt", e)
-            }
-        } else {
-            leaveForeground()
-            getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
+        try {
+            // Auch in der Pause: Sonst räumt Android die App nach kurzer Zeit weg und „Play“ am Kopfhörer bliebe ohne Wirkung.
+            startForeground(NOTIFICATION_ID, buildNotification(state))
+        } catch (e: IllegalStateException) {
+            // Android 12+ kann das aus dem Hintergrund ablehnen; die Musik läuft trotzdem an.
+            Log.w("Sonora", "Vordergrunddienst abgelehnt", e)
         }
-    }
-
-    @Suppress("DEPRECATION")
-    private fun leaveForeground() {
-        if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_DETACH) else stopForeground(false)
     }
 
     @Suppress("DEPRECATION")
@@ -231,6 +224,9 @@ class PlaybackService : Service() {
         /** Sicherung gegen vergessene Sperren; jede Meldung der Oberfläche verlängert sie. */
         private const val WAKE_LIMIT_MS = 3 * 60 * 60 * 1000L
 
+        /** So lange bleibt die Steuerung nach einer Pause erreichbar. */
+        private const val IDLE_LIMIT_MS = 30 * 60 * 1000L
+
         private var running: PlaybackService? = null
         private var pending: NowPlaying? = null
 
@@ -240,12 +236,11 @@ class PlaybackService : Service() {
             val service = running
             when {
                 state == null -> service?.stopSelf()
-                service != null && (service.now?.playing == true || !state.playing) -> service.show(state)
+                service != null -> service.show(state)
                 state.playing -> try {
                     context.startService(Intent(context, PlaybackService::class.java))
                 } catch (e: IllegalStateException) {
                     Log.w("Sonora", "Dienststart abgelehnt", e)
-                    service?.show(state)
                 }
             }
         }

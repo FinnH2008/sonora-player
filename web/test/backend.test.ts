@@ -4,15 +4,15 @@ import { Backend, emptyState, parseLyrics } from '../src/backend';
 import { Library, type NativeTrack } from '../src/library';
 
 const song = (id: number, extra: Partial<NativeTrack> = {}): NativeTrack => ({
-  id, title: `Titel ${id}`, artist: 'Die Beispiele', albumArtist: '', album: 'Erste Platte', albumId: 1,
+  id, title: `Titel ${id}`, artist: 'Die Beispiele', albumArtist: '', album: 'Erste Platte', albumId: '1',
   durationMs: 200_000, number: 1000 + id, year: 1994, path: `/storage/ABCD/Music/Rock/Erste/${id}.mp3`, size: 5_000_000,
   mime: 'audio/mpeg', addedSec: 1_700_000_000 + id, modifiedSec: 1_700_000_000, genre: 'Rock', ...extra,
 });
 const songs = [
   song(2), song(1),
-  song(3, { artist: '', album: '', albumId: 2, year: 0, genre: '', path: '/storage/ABCD/Music/Lose/3.flac', mime: 'audio/flac' }),
-  song(4, { artist: 'Ärzte', album: 'Sampler', albumId: 3, year: 2005, path: '/storage/ABCD/Music/Rock/Mix/4.m4a' }),
-  song(5, { artist: 'Zebra', album: 'Sampler', albumId: 3, year: 2005, path: '/storage/ABCD/Music/Rock/Mix/5.ogg' }),
+  song(3, { artist: '', album: '', albumId: '2', year: 0, genre: '', path: '/storage/ABCD/Music/Lose/3.flac', mime: 'audio/flac' }),
+  song(4, { artist: 'Ärzte', album: 'Sampler', albumId: '3', year: 2005, path: '/storage/ABCD/Music/Rock/Mix/4.m4a' }),
+  song(5, { artist: 'Zebra', album: 'Sampler', albumId: '3', year: 2005, path: '/storage/ABCD/Music/Rock/Mix/5.ogg' }),
 ];
 
 let backend: Backend;

@@ -75,7 +75,7 @@ class LocalServer(
         }
         input.channel.position(descriptor.startOffset + span.first)
         return reply(
-            206, type, RangeStream(input, span.first, total),
+            206, type, RangeStream(input, span, total),
             mapOf(
                 "Accept-Ranges" to "bytes",
                 "Content-Range" to "bytes ${span.first}-${span.last}/$total",
@@ -125,16 +125,17 @@ class LocalServer(
  * Die WebView wertet „Range“ zusätzlich selbst aus: Sie fragt nach der Gesamtlänge und überspringt dann
  * den Anfang der Datei. [input] steht aber schon an der richtigen Stelle, also wird dieses erste
  * Überspringen nur bestätigt. So stimmt das Ergebnis, egal ob die WebView überspringt oder nicht.
+ * Das Ende des Bereichs beachtet sie nicht, darum hört der Strom dort von selbst auf.
  */
-class RangeStream(input: InputStream, start: Long, private val total: Long) : FilterInputStream(input) {
-    private var virtual = start
+class RangeStream(input: InputStream, span: LongRange, private val total: Long) : FilterInputStream(input) {
+    private var virtual = span.first
+    private var left = span.last - span.first + 1
     private var reading = false
 
-    override fun available(): Int =
-        if (reading) super.available() else minOf(total, Int.MAX_VALUE.toLong()).toInt()
+    override fun available(): Int = minOf(if (reading) left else total, Int.MAX_VALUE.toLong()).toInt()
 
     override fun skip(n: Long): Long {
-        if (reading || virtual == 0L) return super.skip(n)
+        if (reading || virtual == 0L) return super.skip(minOf(n, left)).also { left -= it }
         val skipped = minOf(n, virtual)
         virtual -= skipped
         return skipped
@@ -142,11 +143,13 @@ class RangeStream(input: InputStream, start: Long, private val total: Long) : Fi
 
     override fun read(): Int {
         reading = true
-        return super.read()
+        if (left <= 0) return -1
+        return super.read().also { if (it >= 0) left-- }
     }
 
     override fun read(b: ByteArray, off: Int, len: Int): Int {
         reading = true
-        return super.read(b, off, len)
+        if (left <= 0) return if (len == 0) 0 else -1
+        return super.read(b, off, minOf(len.toLong(), left).toInt()).also { if (it > 0) left -= it }
     }
 }

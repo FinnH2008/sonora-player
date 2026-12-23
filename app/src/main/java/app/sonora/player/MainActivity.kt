@@ -65,13 +65,17 @@ class MainActivity : Activity() {
 
     @Deprecated("Ersatz gibt es erst ab Android 13")
     override fun onBackPressed() {
-        val view = web
-        when {
-            view != null && view.canGoBack() -> view.goBack()
-            // Als Startbildschirm gibt es nichts, wohin „Zurück“ führen könnte.
-            isHomeEnabled() -> Unit
-            else -> moveTaskToBack(true)
+        val view = web ?: return leave()
+        // Offene Fenster wie der Player schließen zuerst.
+        view.evaluateJavascript("window.sonoraLocal && sonoraLocal.back()") { closed ->
+            if (closed == "true" || web !== view) return@evaluateJavascript
+            if (view.canGoBack()) view.goBack() else leave()
         }
+    }
+
+    private fun leave() {
+        // Als Startbildschirm gibt es nichts, wohin „Zurück“ führen könnte.
+        if (!isHomeEnabled()) moveTaskToBack(true)
     }
 
     @SuppressLint("SetJavaScriptEnabled")

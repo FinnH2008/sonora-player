@@ -2,7 +2,6 @@ package app.sonora.player
 
 import android.Manifest
 import android.app.Notification
-import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.ContentProvider
 import android.content.ContentValues
@@ -22,6 +21,7 @@ import java.io.File
 import org.json.JSONArray
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -55,6 +55,7 @@ class PlayerTest {
         val first = songs.getJSONObject(0)
         assertEquals("Abendlicht", first.getString("title"))
         assertEquals("Die Beispiele", first.getString("artist"))
+        assertEquals("Albumnummer als Text, sonst rundet JavaScript", "5286149764535048353", first.get("albumId"))
         assertEquals(1994, first.getInt("year"))
         assertEquals("/sdcard/Music/1.mp3", first.getString("path"))
         assertEquals("unbekannt wird leer", "", songs.getJSONObject(1).getString("artist"))
@@ -72,11 +73,13 @@ class PlayerTest {
         assertEquals("bytes 100-999/1000", part.responseHeaders["Content-Range"])
         assertArrayEquals(FakeMedia.AUDIO.copyOfRange(100, 1000), part.data.readBytes())
         assertEquals("audio/mpeg", part.mimeType)
+        val middle = get("/api/stream/trk-1", "Range" to "bytes=100-149")!!
+        assertArrayEquals(FakeMedia.AUDIO.copyOfRange(100, 150), middle.data.readBytes())
         assertEquals(404, get("/api/stream/trk-99")!!.statusCode)
     }
 
     @Test fun `Teilstrom stimmt mit und ohne Ueberspringen der WebView`() {
-        fun stream() = RangeStream(ByteArrayInputStream(FakeMedia.AUDIO.copyOfRange(100, 1000)), 100, 1000)
+        fun stream() = RangeStream(ByteArrayInputStream(FakeMedia.AUDIO.copyOfRange(100, 1000)), 100L..999L, 1000)
         assertEquals(1000, stream().available())
         val skipping = stream()
         var left = 100L
@@ -129,10 +132,11 @@ class PlayerTest {
         assertEquals(listOf("nexttrack"), sent)
 
         PlaybackService.update(app, NowPlaying.parse(json(false)))
-        val paused = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications.last()
+        val paused = shadowOf(service).lastForegroundNotification
         assertEquals("Abspielen", paused.actions[1].title.toString())
-        PlaybackService.update(app, NowPlaying.parse("{}"))
-        assertTrue(shadowOf(service).isStoppedBySelf)
+        assertFalse(shadowOf(service).isForegroundStopped)
+        ShadowLooper.idleMainLooper(31, java.util.concurrent.TimeUnit.MINUTES)
+        assertTrue("nach langer Pause beendet", shadowOf(service).isStoppedBySelf)
         controller.destroy()
     }
 
@@ -174,7 +178,7 @@ class FakeMedia : ContentProvider() {
         // Wie Android 7: Diese Spalte kennt der Index hier nicht.
         require("album_artist" !in columns!!)
         val rows = listOf(
-            mapOf("_id" to 1L, "title" to "Abendlicht", "artist" to "Die Beispiele", "album" to "Platte", "_data" to "/sdcard/Music/1.mp3", "year" to 1994),
+            mapOf("_id" to 1L, "title" to "Abendlicht", "artist" to "Die Beispiele", "album" to "Platte", "album_id" to 5286149764535048353L, "_data" to "/sdcard/Music/1.mp3", "year" to 1994),
             mapOf("_id" to 2L, "title" to "Nachtfahrt", "artist" to "<unknown>", "album" to "Mitschnitt", "_data" to "/sdcard/Music/2.flac"),
         )
         return MatrixCursor(columns).apply { rows.forEach { row -> addRow(columns.map { row[it] }) } }

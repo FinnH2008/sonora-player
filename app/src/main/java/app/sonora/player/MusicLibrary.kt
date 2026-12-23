@@ -79,7 +79,8 @@ class MusicLibrary(private val context: Context) {
                 .name("artist").value(text(Media.ARTIST))
                 .name("albumArtist").value(text("album_artist"))
                 .name("album").value(text(Media.ALBUM))
-                .name("albumId").value(song.albumId)
+                // Als Text: Ab Android 10 sind die Nummern größer, als JavaScript genau rechnen kann.
+                .name("albumId").value(song.albumId.toString())
                 .name("durationMs").value(number(Media.DURATION))
                 .name("number").value(number(Media.TRACK))
                 .name("year").value(number(Media.YEAR))

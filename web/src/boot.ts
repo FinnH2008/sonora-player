@@ -22,6 +22,8 @@ declare global {
       action(name: string, seconds?: number): void;
       libraryChanged(): void;
       flush(): void;
+      /** Schließt das oberste Fenster. false = keins offen. */
+      back(): boolean;
       isHome(): boolean;
       toggleHome(): void;
       openSettings(): void;
@@ -154,6 +156,11 @@ window.sonoraLocal = {
     });
   },
   flush,
+  back: () => {
+    if (!document.querySelector('[aria-modal="true"]')) return false;
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    return true;
+  },
   isHome: () => native?.isHome() ?? false,
   toggleHome: () => native?.toggleHome(),
   openSettings: () => native?.openSettings(),
