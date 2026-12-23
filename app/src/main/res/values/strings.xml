@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Sonora</string>
+    <string name="tab_tracks">Titel</string>
+    <string name="tab_albums">Alben</string>
+    <string name="tab_artists">Künstler</string>
+    <string name="search">Suchen</string>
+    <string name="menu">Menü</string>
+    <string name="back">Zurück</string>
+    <string name="shuffle_all">Zufällig abspielen</string>
+    <string name="menu_home">Als Startbildschirm verwenden</string>
+    <string name="menu_settings">Android-Einstellungen</string>
+    <string name="settings_missing">Diese Einstellung gibt es auf dem Gerät nicht.</string>
+    <string name="unknown_artist">Unbekannter Künstler</string>
+    <string name="unknown_album">Unbekanntes Album</string>
+    <string name="various_artists">Verschiedene Künstler</string>
+    <plurals name="track_count">
+        <item quantity="one">%d Titel</item>
+        <item quantity="other">%d Titel</item>
+    </plurals>
+    <string name="empty_permission">Sonora braucht Zugriff auf deine Musik.</string>
+    <string name="empty_loading">Musik wird gesucht …</string>
+    <string name="empty_search">Nichts gefunden.</string>
+    <string name="empty_library">Noch keine Musik da. Kopiere Dateien in den Ordner „Music“ auf dem Gerät oder der SD-Karte.</string>
+    <string name="grant">Zugriff erlauben</string>
+    <string name="channel_playback">Wiedergabe</string>
+    <string name="play">Abspielen</string>
+    <string name="pause">Pause</string>
+    <string name="next">Nächster Titel</string>
+    <string name="previous">Voriger Titel</string>
+    <string name="seek">Stelle im Titel</string>
+    <string name="shuffle_on">Zufallswiedergabe an</string>
+    <string name="shuffle_off">Zufallswiedergabe aus</string>
+    <string name="repeat_off">Wiederholen aus</string>
+    <string name="repeat_all">Alles wiederholen</string>
+    <string name="repeat_one">Titel wiederholen</string>
+</resources>
