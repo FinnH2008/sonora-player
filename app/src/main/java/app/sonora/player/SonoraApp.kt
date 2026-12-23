@@ -1,24 +1,23 @@
 package app.sonora.player
 
-import android.app.Activity
 import android.app.Application
-import android.app.Service
+import android.content.Context
 
 class SonoraApp : Application() {
     val library by lazy { MusicLibrary(this) }
-    val covers by lazy { CoverLoader(this) }
+    val covers by lazy { Covers(this) }
+    private val state by lazy { StateFile(this) }
+    val server by lazy { LocalServer(this, library, covers, state) }
 
-    override fun onCreate() {
-        super.onCreate()
-        library.addListener { covers.forgetMissing() }
-        library.refresh()
-    }
+    /** Steuert die gerade offene Oberfläche. Der Dienst gibt darüber Tastendrücke weiter. */
+    var controls: ((action: String, seconds: Double?) -> Unit)? = null
+
+    fun saveState(json: String) = state.write(json)
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        if (level >= TRIM_MEMORY_UI_HIDDEN) covers.trim()
+        if (level >= TRIM_MEMORY_UI_HIDDEN) covers.clear()
     }
 }
 
-val Activity.sonora get() = application as SonoraApp
-val Service.sonora get() = application as SonoraApp
+val Context.sonora get() = applicationContext as SonoraApp

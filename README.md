@@ -1,31 +1,46 @@
 # Sonora Player
 
-Schlanker Musikplayer für Android, gedacht für alte Handys, die nur noch Musik abspielen sollen (Zielgeräte: Sony Xperia Z5 Compact und Samsung Galaxy XCover Pro). Läuft ab Android 6.
+Die Handy-Oberfläche von [Sonora](https://github.com/FinnH2008/Sonora---Audio) als eigenständige Android-App: gleiche Ansicht, gleiche Klangfilter, aber mit der Musik auf dem Gerät und ohne Server. Gedacht für alte Handys, die nur noch Musik abspielen sollen (Zielgeräte: Sony Xperia Z5 Compact und Samsung Galaxy XCover Pro).
 
-Die App nutzt nur Android-Bordmittel und keine Zusatzbibliotheken. Sie hat keine Internet-Berechtigung.
+Die App hat keine Internet-Berechtigung.
 
-## Funktionen
+## Voraussetzungen
 
-- Titel, Alben und Künstler von internem Speicher und SD-Karte, mit Suche
-- Wiedergabe im Hintergrund mit vorbereitetem Folgetitel für möglichst nahtlose Übergänge
-- Zufall, Wiederholen (alles oder einzelner Titel), Sperrbildschirm- und Kopfhörersteuerung
-- Pause, wenn der Kopfhörer abgezogen wird oder ein Anruf kommt
-- Merkt sich Warteschlange und Stelle im Titel
-- Optional als Startbildschirm: Menü (⋮) → „Als Startbildschirm verwenden“
+- Android 6 oder neuer
+- Android System WebView 111 oder neuer. Ist sie zu alt, sagt die App das beim Start.
 
-Welche Formate laufen, hängt vom Gerät ab. MP3, AAC, FLAC, Ogg Vorbis und WAV kann Android ab Werk.
+## Was geht
 
-## Installieren
+- Startseite, Alben, Künstler, Titel, Ordner, Suche, Playlists, Sammlungen, Hörverlauf und Rückblick
+- Player mit Warteschlange, Klangfiltern und Songtexten aus `.lrc`-Dateien neben dem Titel (ab Android 11 nur, wenn Android den Zugriff erlaubt)
+- Steuerung über Benachrichtigung, Sperrbildschirm und Kopfhörertasten
+- Optional als Startbildschirm: Mehr → „Als Startbildschirm“
 
-1. Unter „Actions“ den neuesten Lauf öffnen und `sonora-player-debug` herunterladen.
-2. ZIP entpacken und `app-debug.apk` auf dem Handy öffnen. Android fragt einmal, ob die Quelle erlaubt ist.
+Alles, was einen Server oder das Netz braucht, ist ausgeblendet: Internetradio, Party, Lautsprecher im Heimnetz, Wecker, Konto, Galaxie, KI-Playlists, Teilen und Herunterladen.
 
-Die Debug-APKs sind je Build unterschiedlich signiert. Meldet Android beim Aktualisieren einen Konflikt, die alte Version zuerst deinstallieren. Die Musik bleibt dabei erhalten.
+Playlists, Favoriten und Verlauf liegen nur in der App. Beim Deinstallieren gehen sie verloren, die Musik bleibt erhalten.
+
+## Aufbau
+
+- `web/build.mjs` baut die Oberfläche unverändert aus einem Sonora-Checkout und passt dabei nur die dort aufgelisteten Stellen an. Das Ergebnis liegt eingecheckt in `app/src/main/assets/www`, der Sonora-Stand in `SONORA_VERSION`.
+- `web/src/backend.ts` beantwortet die API-Aufrufe der Oberfläche direkt im Gerät.
+- `app/` zeigt die Oberfläche in einer WebView, liest Androids Medienindex und hält die Wiedergabe im Hintergrund am Leben.
 
 ## Bauen
 
-Benötigt JDK 17 oder neuer und das Android-SDK (Plattform 35).
+Benötigt JDK 17 oder neuer und das Android-SDK (Plattform 35):
 
 ```sh
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
+
+Oberfläche erneuern, etwa nach einem Sonora-Update (Node.js 22, Sonora daneben ausgecheckt und dort `pnpm install` ausgeführt):
+
+```sh
+node web/build.mjs ../Sonora---Audio
+node web/test.mjs ../Sonora---Audio
+```
+
+## Lizenz
+
+AGPL-3.0-only, wie Sonora. Lizenzen der enthaltenen Bibliotheken stehen in Sonoras `THIRD-PARTY.md`, die der Schriften in `app/src/main/assets/www/fonts`.

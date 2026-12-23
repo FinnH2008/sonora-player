@@ -20,6 +20,7 @@
 
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -41,12 +42,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
-
-        <activity
-            android:name=".NowPlayingActivity"
-            android:exported="false"
-            android:launchMode="singleTop"
-            android:parentActivityName=".MainActivity" />
 
         <service
             android:name=".PlaybackService"

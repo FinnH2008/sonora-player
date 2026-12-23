@@ -1,11 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dunkle Farben aus dem Sonora Design System v3. -->
+<!-- Dunkle Farben aus der Sonora-Oberfläche. -->
 <resources>
-    <color name="canvas">#0E0E0D</color>
-    <color name="surface">#1E1E1C</color>
-    <color name="interactive">#262623</color>
-    <color name="text_primary">#F4F2EE</color>
+    <color name="canvas">#0B0B0D</color>
+    <color name="text_primary">#F4F4F2</color>
     <color name="text_secondary">#B9B5AD</color>
-    <color name="text_muted">#8E8A82</color>
     <color name="accent">#F26B3A</color>
 </resources>
