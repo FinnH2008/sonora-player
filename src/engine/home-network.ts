@@ -79,9 +79,12 @@ export class HomeNetwork {
     });
     this.servers.set(address, server);
     return new Promise((resolve) => {
-      server.once('error', (error) => {
+      // Verschwindet das WLAN, meldet Android jeden offenen Zugang gleich mehrfach
+      // als kaputt. Unbeantwortet beendete das den ganzen Kern.
+      server.on('error', (error) => {
         console.warn('Kein Zugang im Heimnetz:', address, error.message);
-        this.servers.delete(address);
+        server.close();
+        if (this.servers.get(address) === server) this.servers.delete(address);
         resolve();
       });
       server.listen(port, address, resolve);

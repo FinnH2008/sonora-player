@@ -5,6 +5,7 @@
 - Der Koffer: Unter „Mehr“ lädst du Alben, Playlists, Favoriten und einzelne Titel von deinem Sonora-Server aufs Handy. Sie liegen dort als Dateien, samt Cover und Songtext, und spielen ohne Netz.
 - Gepackte Playlists und Favoriten gleichen sich mit dem Server ab, solange Sonora läuft.
 - Geladen wird nur im WLAN, auf Wunsch auf die SD-Karte und platzsparend als Opus.
+- Behoben: Ging das WLAN weg, während eine Party lief oder ein Wecker gestellt war, stoppte die App kurz.
 
 ## 0.3.0
 
