@@ -46,6 +46,8 @@ jobs:
           node scripts/fetch-node.mjs
           scripts/build-native.sh host arm64-v8a x86_64
           scripts/build-ffmpeg.sh arm64-v8a x86_64
+      # Die Tests laufen auf diesem Rechner, nicht auf Android.
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
       - run: pnpm typecheck
       - run: pnpm build
       - run: pnpm test

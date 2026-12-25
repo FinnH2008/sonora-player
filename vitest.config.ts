@@ -3,5 +3,7 @@ import { engineAliases } from './vite.aliases.js';
 
 export default defineConfig({
   resolve: { alias: engineAliases },
-  test: { include: ['tests/**/*.test.ts'] },
+  test: {
+    // Einlesen und Klanganalyse dauern auf langsamen Rechnern.
+    testTimeout: 60_000, include: ['tests/**/*.test.ts'] },
 });
