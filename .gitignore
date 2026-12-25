@@ -6,3 +6,6 @@ local.properties
 .kotlin/
 *.jks
 *.keystore
+node_modules/
+dist/
+app/src/main/jniLibs/

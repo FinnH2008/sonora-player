@@ -1,0 +1,4 @@
+# better-sqlite3 übersetzt scripts/build-native.sh selbst, passend zu Node für Android.
+allowBuilds:
+  better-sqlite3: false
+  esbuild: true
