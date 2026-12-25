@@ -8,6 +8,10 @@
     <string name="webview_missing">Die Android System WebView fehlt oder ist ausgeschaltet. Sonora braucht sie für die Oberfläche.</string>
     <string name="webview_update">WebView aktualisieren</string>
     <string name="home_off">Sonora ist nicht mehr der Startbildschirm.</string>
+    <string name="starting">Sonora startet …</string>
+    <string name="allow_install">Erlaube Sonora, Updates zu installieren.</string>
+    <string name="channel_alarm">Wecker</string>
+    <string name="alarm_running">Der Wecker spielt</string>
     <string name="channel_playback">Wiedergabe</string>
     <string name="play">Abspielen</string>
     <string name="pause">Pause</string>

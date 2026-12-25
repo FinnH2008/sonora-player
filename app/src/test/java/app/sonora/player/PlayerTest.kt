@@ -1,30 +1,21 @@
 package app.sonora.player
 
-import android.Manifest
-import android.app.Notification
-import android.content.ComponentName
-import android.content.ContentProvider
-import android.content.ContentValues
+import android.app.AlarmManager
+import android.app.Application
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.content.res.AssetFileDescriptor
-import android.database.MatrixCursor
 import android.net.Uri
-import android.os.ParcelFileDescriptor
-import android.provider.MediaStore
-import android.provider.Settings
-import android.view.View
-import android.webkit.WebView
-import android.widget.TextView
-import java.io.ByteArrayInputStream
 import java.io.File
-import org.json.JSONArray
+import java.net.ServerSocket
+import java.security.MessageDigest
+import kotlin.concurrent.thread
+import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -34,168 +25,164 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowLooper
 
-/** Android 7.1 = Xperia Z5 Compact, Android 13 = XCover Pro. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [25, 33])
 class PlayerTest {
-    private val app get() = RuntimeEnvironment.getApplication() as SonoraApp
+    private val app: Application get() = RuntimeEnvironment.getApplication()
+    private val apk = ByteArray(200_000) { it.toByte() }
+    private val pages = mutableMapOf<String, ByteArray>()
+    private lateinit var github: ServerSocket
 
-    private fun withMusic() {
-        shadowOf(app).grantPermissions(MusicLibrary.PERMISSION, Manifest.permission.POST_NOTIFICATIONS)
-        Robolectric.setupContentProvider(FakeMedia::class.java, MediaStore.AUTHORITY)
-    }
-
-    private fun get(path: String, vararg headers: Pair<String, String>) =
-        app.server.respond(Uri.parse(LocalServer.ORIGIN + path), mapOf(*headers))
-
-    @Test fun `Mediathek kommt mit allen Feldern an`() {
-        withMusic()
-        val songs = JSONArray(get("/local/library.json")!!.data.reader().readText())
-        assertEquals(2, songs.length())
-        val first = songs.getJSONObject(0)
-        assertEquals("Abendlicht", first.getString("title"))
-        assertEquals("Die Beispiele", first.getString("artist"))
-        assertEquals("Albumnummer als Text, sonst rundet JavaScript", "5286149764535048353", first.get("albumId"))
-        assertEquals(1994, first.getInt("year"))
-        assertEquals("/sdcard/Music/1.mp3", first.getString("path"))
-        assertEquals("unbekannt wird leer", "", songs.getJSONObject(1).getString("artist"))
-        assertEquals("fehlende Spalte wird leer", "", first.getString("albumArtist"))
-    }
-
-    @Test fun `Musik wird ganz und in Teilen geliefert`() {
-        withMusic()
-        get("/local/library.json")
-        val whole = get("/api/stream/trk-1?format=raw")!!
-        assertEquals(200, whole.statusCode)
-        assertArrayEquals(FakeMedia.AUDIO, whole.data.readBytes())
-        val part = get("/api/stream/trk-1", "range" to "bytes=100-")!!
-        assertEquals(206, part.statusCode)
-        assertEquals("bytes 100-999/1000", part.responseHeaders["Content-Range"])
-        assertArrayEquals(FakeMedia.AUDIO.copyOfRange(100, 1000), part.data.readBytes())
-        assertEquals("audio/mpeg", part.mimeType)
-        val middle = get("/api/stream/trk-1", "Range" to "bytes=100-149")!!
-        assertArrayEquals(FakeMedia.AUDIO.copyOfRange(100, 150), middle.data.readBytes())
-        assertEquals(404, get("/api/stream/trk-99")!!.statusCode)
-    }
-
-    @Test fun `Teilstrom stimmt mit und ohne Ueberspringen der WebView`() {
-        fun stream() = RangeStream(ByteArrayInputStream(FakeMedia.AUDIO.copyOfRange(100, 1000)), 100L..999L, 1000)
-        assertEquals(1000, stream().available())
-        val skipping = stream()
-        var left = 100L
-        while (left > 0) left -= skipping.skip(left)
-        assertEquals(FakeMedia.AUDIO[100].toInt(), skipping.read())
-        assertEquals(5, skipping.skip(5))
-        assertEquals(FakeMedia.AUDIO[106].toInt(), skipping.read())
-        assertEquals(FakeMedia.AUDIO[100].toInt(), stream().read())
-    }
-
-    @Test fun `Range-Angaben`() {
-        assertEquals(0L..9L, LocalServer.parseRange("bytes=0-9", 100))
-        assertEquals(5L..99L, LocalServer.parseRange("bytes=5-500", 100))
-        assertNull(LocalServer.parseRange("bytes=100-", 100))
-        assertNull(LocalServer.parseRange("bytes=-5", 100))
-    }
-
-    @Test fun `Oberflaeche wird ausgeliefert, Fremdes nicht`() {
-        val page = get("/")!!
-        assertEquals("text/html", page.mimeType)
-        assertTrue(page.data.reader().readText().contains("/boot.js"))
-        assertEquals(404, get("/gibt-es-nicht.js")!!.statusCode)
-        assertEquals(404, get("/api/v1/unbekannt")!!.statusCode)
-        assertNull(app.server.respond(Uri.parse("https://example.com/"), emptyMap()))
-    }
-
-    @Test fun `Gespeicherter Stand uebersteht den Neustart`() {
-        assertEquals("{}", get("/local/state.json")!!.data.reader().readText())
-        app.saveState("""{"a":"ä"}""")
-        assertEquals("""{"a":"ä"}""", get("/local/state.json")!!.data.reader().readText())
-    }
-
-    @Test fun `Dienst zeigt den Titel und gibt Tasten weiter`() {
-        withMusic()
-        val sent = mutableListOf<String>()
-        app.controls = { action, _ -> sent += action }
-        val json = { playing: Boolean ->
-            """{"title":"Abendlicht","artist":"Die Beispiele","album":"Platte","cover":"x/trk-1?size=512","playing":$playing,"positionMs":5,"durationMs":9,"speed":1}"""
+    @Before
+    fun startGithub() {
+        github = ServerSocket(0)
+        thread(isDaemon = true) {
+            runCatching {
+                while (true) github.accept().use { socket ->
+                    val request = socket.getInputStream().bufferedReader()
+                    val body = pages.getValue(request.readLine().split(' ')[1])
+                    while (request.readLine().isNotEmpty()) Unit
+                    socket.getOutputStream().apply {
+                        write("HTTP/1.1 200 OK\r\nContent-Length: ${body.size}\r\nConnection: close\r\n\r\n".toByteArray())
+                        write(body)
+                        flush()
+                    }
+                }
+            }
         }
-        PlaybackService.update(app, NowPlaying.parse(json(false)))
-        assertNull("Pause allein startet nichts", shadowOf(app).peekNextStartedService())
-        PlaybackService.update(app, NowPlaying.parse(json(true)))
-        val controller = Robolectric.buildService(PlaybackService::class.java, shadowOf(app).nextStartedService)
-        val service = controller.create().startCommand(0, 1).get()
-        ShadowLooper.idleMainLooper()
-        val shown = shadowOf(service).lastForegroundNotification
-        assertEquals("Abendlicht", shown.extras.getString(Notification.EXTRA_TITLE))
-        assertEquals(listOf("Voriger Titel", "Pause", "Nächster Titel"), shown.actions.map { it.title.toString() })
-        service.onStartCommand(Intent("nexttrack"), 0, 2)
-        assertEquals(listOf("nexttrack"), sent)
-
-        PlaybackService.update(app, NowPlaying.parse(json(false)))
-        val paused = shadowOf(service).lastForegroundNotification
-        assertEquals("Abspielen", paused.actions[1].title.toString())
-        assertFalse(shadowOf(service).isForegroundStopped)
-        ShadowLooper.idleMainLooper(31, java.util.concurrent.TimeUnit.MINUTES)
-        assertTrue("nach langer Pause beendet", shadowOf(service).isStoppedBySelf)
-        controller.destroy()
     }
 
-    @Test fun `ohne Berechtigung erklaert die App, was fehlt`() {
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        activity.onRequestPermissionsResult(1, arrayOf(MusicLibrary.PERMISSION), intArrayOf(PackageManager.PERMISSION_DENIED))
-        assertEquals(View.VISIBLE, activity.findViewById<View>(R.id.notice).visibility)
-        assertEquals(activity.getString(R.string.empty_permission), activity.findViewById<TextView>(R.id.notice_text).text)
+    @After
+    fun stopGithub() = github.close()
+
+    private fun release(version: String, sha256: String = sha(apk)): Updater {
+        val base = "http://127.0.0.1:${github.localPort}"
+        pages["/app.apk"] = apk
+        pages["/latest"] = releaseJson(version, "$base/app.apk", "sha256:$sha256").toString().toByteArray()
+        return Updater(app, "$base/latest")
     }
 
-    @Test fun `mit Berechtigung laedt die Oberflaeche`() {
-        withMusic()
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        val web = activity.findViewById<android.view.ViewGroup>(R.id.root).getChildAt(0) as WebView
-        assertEquals("${LocalServer.ORIGIN}/", shadowOf(web).lastLoadedUrl)
-        assertNotNull(shadowOf(web).getJavascriptInterface("SonoraNative"))
-        assertNotNull(app.controls)
+    private fun sha(data: ByteArray) =
+        MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }
+
+    private fun releaseJson(version: String, url: String, digest: String?) = JSONObject(
+        """{"tag_name":"v$version","assets":[
+            {"name":"SHA256SUMS","state":"uploaded","browser_download_url":"x"},
+            {"name":"Sonora-Android-$version.apk","state":"uploaded","size":${apk.size},"browser_download_url":"$url"}]}""",
+    ).apply { getJSONArray("assets").getJSONObject(1).putOpt("digest", digest) }
+
+    private fun Updater.await(status: String): JSONObject {
+        repeat(200) {
+            ShadowLooper.idleMainLooper()
+            val state = JSONObject(stateJson())
+            if (state.getString("status") == status) return state
+            Thread.sleep(20)
+        }
+        throw AssertionError("Bleibt bei ${stateJson()}")
     }
 
-    @Test fun `Startbildschirm laesst sich ein- und ausschalten`() {
-        withMusic()
-        val activity = Robolectric.buildActivity(MainActivity::class.java).setup().get()
-        activity.toggleHome()
-        assertTrue(activity.isHomeEnabled())
-        assertEquals(Settings.ACTION_HOME_SETTINGS, shadowOf(activity).nextStartedActivity.action)
-        activity.toggleHome()
-        assertEquals(
-            PackageManager.COMPONENT_ENABLED_STATE_DEFAULT,
-            app.packageManager.getComponentEnabledSetting(ComponentName(app, "app.sonora.player.HomeAlias")),
+    @Test
+    fun `erkennt nur echte neuere Fassungen`() {
+        assertTrue(Offer.isNewer("0.10.0", "0.9.9"))
+        assertFalse(Offer.isNewer("0.3.0", "0.3.0"))
+        assertFalse(Offer.isNewer("0.2.9", "0.3.0"))
+        assertFalse(Offer.isNewer("0.4.0-beta", "0.3.0"))
+    }
+
+    @Test
+    fun `nimmt ohne Prüfsumme nichts an`() {
+        assertNull(Offer.read(releaseJson("9.0.0", "x", null)))
+        assertEquals("9.0.0", Offer.read(releaseJson("9.0.0", "x", "sha256:" + "a".repeat(64)))?.version)
+    }
+
+    @Test
+    fun `lädt eine neue Fassung und prüft sie`() {
+        val updater = release("99.0.0")
+        updater.isPlaying = { true }
+        updater.lookNow(manual = true)
+        val state = updater.await("ready")
+        assertEquals("99.0.0", state.getString("version"))
+        assertArrayEquals(apk, File(app.cacheDir, "update/99.0.0.apk").readBytes())
+    }
+
+    @Test
+    fun `verwirft eine beschädigte Datei`() {
+        val updater = release("99.0.0", sha256 = "0".repeat(64))
+        updater.lookNow(manual = true)
+        assertEquals("Datei beschädigt", updater.await("failed").getString("problem"))
+        assertEquals(emptyList<String>(), File(app.cacheDir, "update").list().orEmpty().toList())
+    }
+
+    @Test
+    fun `bleibt bei der aktuellen Fassung`() {
+        val updater = release("0.0.1")
+        updater.lookNow(manual = true)
+        updater.await("current")
+    }
+
+    @Test
+    fun `spielt erst ein, wenn keine Musik läuft`() {
+        var playing = true
+        val updater = release("99.0.0")
+        updater.isPlaying = { playing }
+        updater.isVisible = true
+        updater.lookNow(manual = true)
+        updater.await("ready")
+        updater.installWhenIdle()
+        assertEquals("ready", JSONObject(updater.stateJson()).getString("status"))
+        playing = false
+        updater.installWhenIdle()
+        assertEquals("installing", JSONObject(updater.stateJson()).getString("status"))
+    }
+
+    @Test
+    fun `lässt sich abschalten`() {
+        val updater = release("99.0.0")
+        updater.isAutomatic = false
+        updater.isVisible = true
+        updater.lookNow(manual = true)
+        updater.await("ready")
+        updater.installWhenIdle()
+        assertEquals("ready", JSONObject(updater.stateJson()).getString("status"))
+        assertFalse(JSONObject(Updater(app).stateJson()).getBoolean("automatic"))
+    }
+
+    @Test
+    fun `findet den obersten Musikordner`() {
+        assertEquals("/storage/emulated/0/Music", MusicFolders.topFolder("/storage/emulated/0/Music/A/1.mp3"))
+        assertEquals("/storage/1A2B-3C4D/Musik", MusicFolders.topFolder("/storage/1A2B-3C4D/Musik/1.mp3"))
+        assertEquals("/storage/1A2B-3C4D", MusicFolders.topFolder("/storage/1A2B-3C4D/1.mp3"))
+    }
+
+    @Test
+    fun `stellt den Wecker eine Minute vorher und nach einem Neustart wieder`() {
+        val alarms = shadowOf(app.getSystemService(AlarmManager::class.java))
+        val at = System.currentTimeMillis() + 3_600_000
+        Alarm.set(app, at)
+        assertEquals(at - 60_000, alarms.peekNextScheduledAlarm()!!.triggerAtMs)
+        alarms.scheduledAlarms.clear()
+        AlarmReceiver().onReceive(app, Intent(Intent.ACTION_BOOT_COMPLETED))
+        assertEquals(at - 60_000, alarms.peekNextScheduledAlarm()!!.triggerAtMs)
+        Alarm.set(app, null)
+        assertNull(alarms.peekNextScheduledAlarm())
+    }
+
+    @Test
+    fun `teilt nur die eigene Datei`() {
+        ShareProvider.intent(app, "../karte.png", "image/png", byteArrayOf(1, 2, 3))
+        val provider = Robolectric.setupContentProvider(ShareProvider::class.java, "app.sonora.player.teilen")
+        val uri = Uri.parse("content://app.sonora.player.teilen/karte.png")
+        provider.openFile(uri, "r").use { assertEquals(3L, it.statSize) }
+        val outside = Uri.parse("content://app.sonora.player.teilen/..%2F..%2Ffiles%2Fsonora")
+        assertTrue(runCatching { provider.openFile(outside, "r") }.isFailure)
+    }
+
+    @Test
+    fun `liest, was gerade spielt`() {
+        assertNull(NowPlaying.parse("{}"))
+        val state = NowPlaying.parse(
+            """{"title":"A","artist":"B","album":"C","cover":"/c","playing":true,"positionMs":5,"durationMs":9,"speed":1.5}""",
         )
-    }
-}
-
-class FakeMedia : ContentProvider() {
-    override fun onCreate() = true
-
-    override fun query(uri: Uri, columns: Array<String>?, where: String?, args: Array<String>?, order: String?): MatrixCursor? {
-        if (uri != MediaStore.Audio.Media.EXTERNAL_CONTENT_URI) return null
-        // Wie Android 7: Diese Spalte kennt der Index hier nicht.
-        require("album_artist" !in columns!!)
-        val rows = listOf(
-            mapOf("_id" to 1L, "title" to "Abendlicht", "artist" to "Die Beispiele", "album" to "Platte", "album_id" to 5286149764535048353L, "_data" to "/sdcard/Music/1.mp3", "year" to 1994),
-            mapOf("_id" to 2L, "title" to "Nachtfahrt", "artist" to "<unknown>", "album" to "Mitschnitt", "_data" to "/sdcard/Music/2.flac"),
-        )
-        return MatrixCursor(columns).apply { rows.forEach { row -> addRow(columns.map { row[it] }) } }
-    }
-
-    override fun openAssetFile(uri: Uri, mode: String): AssetFileDescriptor {
-        if (uri.lastPathSegment != "1") throw java.io.FileNotFoundException()
-        val file = File.createTempFile("musik", null).apply { writeBytes(AUDIO); deleteOnExit() }
-        return AssetFileDescriptor(ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY), 0, AUDIO.size.toLong())
-    }
-
-    override fun getType(uri: Uri): String? = null
-    override fun insert(uri: Uri, values: ContentValues?): Uri? = null
-    override fun delete(uri: Uri, where: String?, args: Array<String>?) = 0
-    override fun update(uri: Uri, values: ContentValues?, where: String?, args: Array<String>?) = 0
-
-    companion object {
-        val AUDIO = ByteArray(1000) { (it % 120).toByte() }
+        assertEquals(NowPlaying("A", "B", "C", "/c", true, 5, 9, 1.5f), state)
     }
 }

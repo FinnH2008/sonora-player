@@ -3,24 +3,48 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
+// Alle Fassungen müssen mit demselben Schlüssel unterschrieben sein, sonst nimmt Android kein Update an.
+val signingFile: String? = System.getenv("SONORA_KEYSTORE")
+
 android {
     namespace = "app.sonora.player"
     compileSdk = 35
 
     defaultConfig {
         applicationId = "app.sonora.player"
-        minSdk = 23
+        minSdk = 24
         targetSdk = 34
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+    }
+    signingConfigs {
+        if (signingFile != null) {
+            create("sonora") {
+                storeFile = file(signingFile)
+                storePassword = System.getenv("SONORA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SONORA_KEY_ALIAS")
+                keyPassword = System.getenv("SONORA_KEYSTORE_PASSWORD")
+            }
+        }
     }
     buildTypes {
+        debug {
+            // x86_64 für den Emulator.
+            ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            signingConfig = signingConfigs.findByName("sonora")
+            ndk { abiFilters += "arm64-v8a" }
         }
     }
+    packaging {
+        // ffmpeg ist ein eigenes Programm und muss als Datei auf dem Gerät liegen.
+        jniLibs.useLegacyPackaging = true
+    }
+    sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("sonora"))
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -36,6 +60,17 @@ android {
         unitTests.isIncludeAndroidResources = true
     }
 }
+
+/** Kern und Oberfläche aus `pnpm build` als ein Paket. */
+val packSonora by tasks.registering(Zip::class) {
+    from(rootProject.layout.projectDirectory.dir("dist")) { include("engine/**", "page/**") }
+    from(rootProject.layout.projectDirectory) { include("LICENSE", "THIRD-PARTY.txt") }
+    archiveFileName = "sonora.zip"
+    destinationDirectory = layout.buildDirectory.dir("sonora")
+    val dist = rootProject.layout.projectDirectory.dir("dist").asFile
+    doFirst { check(dist.resolve("engine/index.mjs").isFile) { "Zuerst `pnpm build` ausführen." } }
+}
+tasks.named("preBuild") { dependsOn(packSonora) }
 
 // Bewusst keine Laufzeit-Abhängigkeiten: nur Android-Bordmittel.
 dependencies {

@@ -10,21 +10,27 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.drawable.Icon
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.concurrent.Executors
 import org.json.JSONObject
 
-/** Was die Oberfläche gerade spielt (LocalMediaSession in web/src/boot.ts). */
+/** Was die Oberfläche gerade spielt (LocalMediaSession in src/web/boot.ts). */
 data class NowPlaying(
     val title: String,
     val artist: String,
@@ -53,6 +59,8 @@ data class NowPlaying(
 class PlaybackService : Service() {
     private lateinit var session: MediaSession
     private lateinit var wakeLock: PowerManager.WakeLock
+    /** Radio und Lautsprecher brauchen das WLAN auch bei ausgeschaltetem Bildschirm. */
+    private lateinit var wifiLock: WifiManager.WifiLock
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var now: NowPlaying? = null
@@ -75,6 +83,9 @@ class PlaybackService : Service() {
         }
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "sonora:playback").apply { setReferenceCounted(false) }
+        @Suppress("DEPRECATION")
+        wifiLock = applicationContext.getSystemService(WifiManager::class.java)
+            .createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "sonora:playback").apply { setReferenceCounted(false) }
         if (Build.VERSION.SDK_INT >= 26) {
             getSystemService(NotificationManager::class.java).createNotificationChannel(
                 NotificationChannel(CHANNEL, getString(R.string.channel_playback), NotificationManager.IMPORTANCE_LOW)
@@ -109,7 +120,10 @@ class PlaybackService : Service() {
         session.isActive = true
         setActive(state.playing)
         main.removeCallbacks(stopIdle)
-        if (!state.playing) main.postDelayed(stopIdle, IDLE_LIMIT_MS)
+        if (!state.playing) {
+            main.postDelayed(stopIdle, IDLE_LIMIT_MS)
+            main.postDelayed(sonora.updater::installWhenIdle, UPDATE_AFTER_PAUSE_MS)
+        }
         session.setPlaybackState(
             PlaybackState.Builder()
                 .setActions(
@@ -128,7 +142,13 @@ class PlaybackService : Service() {
     }
 
     private fun setActive(playing: Boolean) {
-        if (playing) wakeLock.acquire(WAKE_LIMIT_MS) else wakeLock.release()
+        if (playing) {
+            wakeLock.acquire(WAKE_LIMIT_MS)
+            wifiLock.acquire()
+        } else {
+            wakeLock.release()
+            wifiLock.release()
+        }
         if (playing == noisyRegistered) return
         noisyRegistered = playing
         if (playing) registerReceiver(noisyReceiver, IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
@@ -138,15 +158,37 @@ class PlaybackService : Service() {
     private fun loadArt(cover: String) {
         if (cover == artFor) return
         artFor = cover
-        val songId = cover.substringBefore('?').substringAfterLast("trk-").toLongOrNull()
         worker.execute {
-            val bitmap = songId?.let(sonora.library::song)?.let { sonora.covers.bitmap(it.albumId, ART_SIZE) }
+            val bitmap = loadBitmap(cover)
             main.post {
                 if (artFor == cover && running === this) {
                     art = bitmap
                     now?.let(::publish)
                 }
             }
+        }
+    }
+
+    /** Cover liefert der Kern, im Radio ist es das Logo des Senders. */
+    private fun loadBitmap(cover: String): Bitmap? {
+        val address = sonora.engine.address
+        if (cover.isEmpty() || address == null) return null
+        return try {
+            val url = URL(URL(address.origin), cover)
+            // Der Schlüssel zum Kern geht nur an den Kern.
+            if (!url.toString().startsWith("${address.origin}/")) return null
+            val connection = url.openConnection() as HttpURLConnection
+            connection.connectTimeout = 5000
+            connection.readTimeout = 30_000
+            connection.setRequestProperty("X-Sonora-Session", address.token)
+            val data = connection.inputStream.use { it.readBytes() }
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(data, 0, data.size, bounds)
+            val scale = maxOf(bounds.outWidth, bounds.outHeight) / ART_SIZE
+            BitmapFactory.decodeByteArray(data, 0, data.size, BitmapFactory.Options().apply { inSampleSize = maxOf(1, scale) })
+        } catch (e: IOException) {
+            Log.w("Sonora", "Cover nicht geladen", e)
+            null
         }
     }
 
@@ -227,11 +269,16 @@ class PlaybackService : Service() {
         /** So lange bleibt die Steuerung nach einer Pause erreichbar. */
         private const val IDLE_LIMIT_MS = 30 * 60 * 1000L
 
+        /** Eine kurze Pause ist kein guter Moment für ein Update. */
+        private const val UPDATE_AFTER_PAUSE_MS = 10 * 60 * 1000L
+
         private var running: PlaybackService? = null
         private var pending: NowPlaying? = null
+        private var lastPlayed = -UPDATE_AFTER_PAUSE_MS
 
         /** Nimmt den Stand der Oberfläche entgegen. Der Dienst startet erst, wenn wirklich etwas spielt. */
         fun update(context: Context, state: NowPlaying?) {
+            if (state?.playing == true || pending?.playing == true) lastPlayed = SystemClock.elapsedRealtime()
             pending = state
             val service = running
             when {
@@ -244,6 +291,9 @@ class PlaybackService : Service() {
                 }
             }
         }
+
+        /** Auch eine frische Pause zählt noch als Hören. */
+        fun isPlaying() = running?.now?.playing == true || SystemClock.elapsedRealtime() - lastPlayed < UPDATE_AFTER_PAUSE_MS - 1000
 
         fun stop(context: Context) {
             pending = null
