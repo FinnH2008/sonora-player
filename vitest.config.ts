@@ -5,5 +5,7 @@ export default defineConfig({
   resolve: { alias: engineAliases },
   test: {
     // Einlesen und Klanganalyse dauern auf langsamen Rechnern.
-    testTimeout: 60_000, include: ['tests/**/*.test.ts'] },
+    testTimeout: 60_000,
+    include: ['tests/**/*.test.ts'],
+  },
 });
