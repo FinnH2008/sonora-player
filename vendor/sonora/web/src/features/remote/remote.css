@@ -1,0 +1,195 @@
+/* Fernbedienung: Das gewählte Gerät steht als Objekt im Raum. */
+.spk {
+  display: block;
+  overflow: visible;
+}
+
+.spk-bar {
+  transform: scaleY(0.12);
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: transform 500ms ease;
+}
+
+.spk-led {
+  opacity: 0.45;
+}
+
+.spk-knob {
+  transition: transform 180ms ease-out;
+}
+
+.spk-ring {
+  transform-origin: 120px 128px;
+}
+
+.spk-side {
+  transform-box: fill-box;
+}
+
+.spk-side--left {
+  transform-origin: 100% 50%;
+}
+
+.spk-side--right {
+  transform-origin: 0 50%;
+}
+
+.spk--on .spk-bar {
+  animation: spk-bar 1.05s ease-in-out infinite alternate;
+}
+
+.spk--on .spk-cone {
+  animation: spk-cone 0.52s ease-out infinite;
+}
+
+.spk--on .spk-side {
+  animation: spk-side 0.52s ease-out infinite;
+}
+
+.spk--on .spk-led {
+  opacity: 1;
+}
+
+.spk--on .spk-ring {
+  animation: spk-turn 9s linear infinite;
+}
+
+@keyframes spk-bar {
+  0% {
+    transform: scaleY(0.18);
+  }
+
+  35% {
+    transform: scaleY(0.82);
+  }
+
+  60% {
+    transform: scaleY(0.38);
+  }
+
+  100% {
+    transform: scaleY(1);
+  }
+}
+
+@keyframes spk-cone {
+  0% {
+    transform: scale(1);
+  }
+
+  14% {
+    transform: scale(1.07);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes spk-side {
+  0% {
+    transform: scaleX(1);
+  }
+
+  14% {
+    transform: scaleX(1.42);
+  }
+
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes spk-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.rm-dial {
+  position: relative;
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 1;
+  margin-inline: auto;
+}
+
+@media (width >= 1024px) {
+  .rm-dial {
+    max-width: 430px;
+  }
+}
+
+.rm-dial__ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+.rm-dial__hit {
+  cursor: grab;
+  pointer-events: stroke;
+}
+
+.rm-dial:has(input:focus-visible) .rm-dial__knob {
+  stroke: #ffffff;
+  stroke-width: 3;
+}
+
+.rm-dial__body {
+  position: absolute;
+  inset: 13% 13% auto;
+  pointer-events: none;
+}
+
+/* Ankunft: Die Musik verlässt das Cover in Richtung Lautsprecher. */
+.rm-arrival {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.rm-arrival span {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--rm-light);
+  border-radius: 24px;
+  opacity: 0;
+  animation: rm-arrive 1.7s cubic-bezier(0.16, 0.8, 0.3, 1) both;
+}
+
+.rm-arrival span:nth-child(2) {
+  animation-delay: 0.22s;
+}
+
+.rm-arrival span:nth-child(3) {
+  animation-delay: 0.44s;
+}
+
+@keyframes rm-arrive {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+
+  18% {
+    opacity: 0.9;
+  }
+
+  100% {
+    border-radius: 50%;
+    opacity: 0;
+    transform: scale(2.1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spk *,
+  .rm-arrival span {
+    animation: none !important;
+  }
+}

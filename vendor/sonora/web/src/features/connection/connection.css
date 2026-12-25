@@ -1,0 +1,23 @@
+.secure-lock {
+  width: 40px;
+  height: 46px;
+  flex-shrink: 0;
+  overflow: visible;
+  color: var(--st-text-3);
+  transition: color 300ms ease;
+}
+.secure-lock[data-closed='true'] {
+  color: var(--st-accent);
+}
+.secure-lock__hole {
+  fill: var(--st-bg);
+}
+.secure-hint__lock .secure-lock {
+  width: 15px;
+  height: 18px;
+}
+.secure-card {
+  padding: 18px;
+  border-radius: 20px;
+  background: var(--st-fill);
+}

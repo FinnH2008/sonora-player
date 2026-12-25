@@ -1,0 +1,184 @@
+/* ==========================================================================
+   Feste (oc-): jedes Fest hat eine kleine, lebende Szene. Bewegt werden nur
+   Transform und Deckkraft; --st-beat kommt aus der laufenden Musik.
+   ========================================================================== */
+.oc-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-width: 0;
+  min-height: 168px;
+  padding: 16px;
+  overflow: hidden;
+  cursor: pointer;
+  border-radius: var(--st-radius-hero);
+  background: radial-gradient(
+      120% 130% at 88% 12%,
+      var(--oc-glow),
+      transparent 62%
+    )
+    var(--oc-base);
+  color: #f4f4f2;
+  text-align: left;
+}
+.oc-card--wide {
+  width: 100%;
+  min-height: 176px;
+  padding: 20px;
+}
+.oc-scene {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 104px;
+  height: 104px;
+  overflow: visible;
+}
+.oc-card--wide .oc-scene {
+  top: 50%;
+  right: 4%;
+  width: 178px;
+  height: 178px;
+  margin-top: -89px;
+}
+.oc-cover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(
+      110% 110% at 70% 20%,
+      var(--oc-glow),
+      transparent 66%
+    )
+    var(--oc-base);
+}
+.oc-cover .oc-scene {
+  inset: 12%;
+  width: 76%;
+  height: 76%;
+}
+.oc-scene * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.oc-fall {
+  animation: oc-fall 7s linear infinite;
+}
+@keyframes oc-fall {
+  0% {
+    opacity: 0;
+    transform: translate(0, -26px) rotate(0);
+  }
+  15%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(9px, 74px) rotate(220deg);
+  }
+}
+.oc-twinkle {
+  animation: oc-twinkle 2.6s ease-in-out infinite;
+}
+@keyframes oc-twinkle {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+.oc-burst {
+  opacity: 0;
+  animation: oc-burst 3.6s cubic-bezier(0.1, 0.7, 0.3, 1) infinite;
+}
+@keyframes oc-burst {
+  0% {
+    opacity: 0;
+    transform: scale(0.05);
+  }
+  12% {
+    opacity: 1;
+  }
+  62%,
+  100% {
+    opacity: 0;
+    transform: scale(1.12);
+  }
+}
+.oc-scene .oc-flame {
+  transform-origin: 50% 100%;
+  animation: oc-flame 1.1s ease-in-out infinite alternate;
+}
+@keyframes oc-flame {
+  0% {
+    transform: scale(1, 0.88) rotate(-4deg);
+  }
+  100% {
+    transform: scale(0.88, 1.1) rotate(4deg);
+  }
+}
+.oc-heart {
+  animation: oc-heart 1.6s ease-in-out infinite;
+}
+@keyframes oc-heart {
+  0%,
+  45%,
+  100% {
+    transform: scale(1);
+  }
+  15% {
+    transform: scale(1.09);
+  }
+  28% {
+    transform: scale(1.02);
+  }
+}
+.oc-bat {
+  animation: oc-bat 9s ease-in-out infinite;
+}
+@keyframes oc-bat {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  35% {
+    transform: translate(-26px, 12px) scale(0.86);
+  }
+  70% {
+    transform: translate(-8px, -10px) scale(1.08);
+  }
+}
+.oc-wings {
+  animation: oc-wings 420ms ease-in-out infinite alternate;
+}
+@keyframes oc-wings {
+  to {
+    transform: scaleY(0.55);
+  }
+}
+.oc-beat {
+  transform: scale(calc(1 + var(--st-beat, 0) * 0.08));
+}
+
+@media (min-width: 640px) {
+  .oc-card--wide {
+    min-height: 196px;
+    padding: 28px;
+  }
+  .oc-card--wide .oc-scene {
+    right: 7%;
+    width: 214px;
+    height: 214px;
+    margin-top: -107px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oc-scene * {
+    animation: none !important;
+  }
+  .oc-burst {
+    opacity: 0.85;
+  }
+}

@@ -1,0 +1,111 @@
+/* Ordner: Klappen, die sich heben, und ein Sog in die Tiefe. */
+.fd-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 22px 14px;
+}
+
+@media (min-width: 640px) {
+  .fd-grid {
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 32px 24px;
+  }
+}
+
+/* Schon geöffnete Ebenen liegen wie Karteikarten hintereinander. */
+.fd-card {
+  border-radius: 22px 22px 0 0;
+  background: var(--st-raised);
+  box-shadow: 0 -10px 30px -18px rgba(0, 0, 0, 0.6);
+}
+
+/* Die vorderste Karte läuft nach unten in die Seite aus. */
+.fd-card--front {
+  background: linear-gradient(var(--st-raised) 40%, transparent);
+}
+
+.fd-folder {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1.22;
+  perspective: 620px;
+}
+
+.fd-folder__back,
+.fd-folder__front {
+  position: absolute;
+  inset: 12% 0 0;
+  border-radius: 8px 16px 16px 16px;
+  background: color-mix(in srgb, var(--fd-tint) 55%, #17171b);
+}
+
+.fd-folder__back::before {
+  content: '';
+  position: absolute;
+  bottom: calc(100% - 9px);
+  left: 0;
+  width: 42%;
+  height: 20px;
+  border-radius: 10px 12px 0 0;
+  background: inherit;
+}
+
+.fd-folder__front {
+  inset: 34% 0 0;
+  border-radius: 14px 14px 16px 16px;
+  background: linear-gradient(
+    color-mix(in srgb, var(--fd-tint) 88%, #ffffff),
+    color-mix(in srgb, var(--fd-tint) 78%, #17171b)
+  );
+  transform-origin: 50% 100%;
+  transform: rotateX(calc(-14deg - var(--st-bass) * 12deg));
+  transition: transform 0.45s var(--sn-ease-spring);
+}
+
+.fd-folder__sheet {
+  position: absolute;
+  left: calc(11% + var(--fd-i) * 19%);
+  bottom: 38%;
+  width: 44%;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: 0 6px 16px -6px rgba(0, 0, 0, 0.6);
+  transform: rotate(calc((var(--fd-i) - 1) * 7deg));
+  transition: transform 0.5s var(--sn-ease-spring);
+  transition-delay: calc(var(--fd-i) * 40ms);
+  animation: fd-peek 7s ease-in-out infinite;
+  animation-delay: calc(var(--fd-i) * -2.3s);
+}
+
+@keyframes fd-peek {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -5%;
+  }
+}
+
+.fd-tile:is(:hover, :focus-visible, :active) .fd-folder__front {
+  transform: rotateX(-38deg);
+}
+
+.fd-tile:is(:hover, :focus-visible, :active) .fd-folder__sheet {
+  transform: translateY(-16%) rotate(calc((var(--fd-i) - 1) * 11deg));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fd-folder__sheet {
+    animation: none;
+  }
+  .fd-folder__front,
+  .fd-folder__sheet {
+    transition: none;
+  }
+  .fd-folder__front {
+    transform: rotateX(-14deg);
+  }
+}

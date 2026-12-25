@@ -1,0 +1,361 @@
+/* ==========================================================================
+   Bühnen der Playlist-Seiten (ps-). Jede Seite hat ihre eigene Bewegung;
+   --st-bass, --st-beat und --st-level kommen aus der laufenden Musik.
+   ========================================================================== */
+
+/* Collage: vier Bilder, die im Bass auseinanderatmen */
+.ps-collage {
+  --ps-gap: 0px;
+  display: grid;
+  grid-template: 1fr 1fr / 1fr 1fr;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.ps-collage--live {
+  --ps-gap: calc(var(--st-bass) * 9px);
+}
+
+.ps-collage__tile {
+  overflow: hidden;
+  min-width: 0;
+  min-height: 0;
+}
+
+.ps-collage__tile > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: translate(
+    calc(var(--ps-x) * var(--ps-gap)),
+    calc(var(--ps-y) * var(--ps-gap))
+  );
+  transition: filter 700ms ease;
+}
+
+.ps-collage--live .ps-collage__tile > img {
+  filter: brightness(0.62) saturate(0.8);
+}
+
+.ps-collage--live .ps-collage__tile[data-now='true'] > img {
+  filter: brightness(calc(1 + var(--st-beat) * 0.22));
+  transform: scale(calc(1.02 + var(--st-bass) * 0.09));
+}
+
+/* Coverregal */
+.ps-flow {
+  position: relative;
+  height: clamp(250px, 66vw, 340px);
+  perspective: 900px;
+  touch-action: pan-y;
+  cursor: grab;
+  user-select: none;
+}
+
+.ps-flow:active {
+  cursor: grabbing;
+}
+
+.ps-flow__card {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--ps-card);
+  height: var(--ps-card);
+  margin-left: calc(var(--ps-card) / -2);
+  transform-style: preserve-3d;
+}
+
+.ps-flow__face {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 18px;
+  box-shadow: var(--st-shadow-hero);
+  -webkit-box-reflect: below 6px
+    linear-gradient(transparent 72%, rgba(0, 0, 0, 0.22));
+}
+
+[data-theme='light'] .ps-flow__face {
+  -webkit-box-reflect: unset;
+}
+
+.ps-aura {
+  position: absolute;
+  inset: -110px -30vw -40px;
+  pointer-events: none;
+  mask-image: linear-gradient(transparent, black 48%, black 62%, transparent);
+}
+
+/* Mix: Umlaufbahn */
+.ps-orbit {
+  position: relative;
+  width: 100%;
+  height: 236px;
+  overflow: hidden;
+  border-radius: 28px;
+  background:
+    radial-gradient(
+      60% 60% at 50% 50%,
+      rgba(240, 122, 60, calc(0.2 + var(--st-bass) * 0.25)),
+      transparent
+    ),
+    #190c08;
+  color: #f4f4f2;
+}
+
+@media (min-width: 640px) {
+  .ps-orbit {
+    height: 310px;
+  }
+}
+
+/* Feste Innenfläche, damit die Bahnen auf jeder Bühne gleich aussehen */
+.ps-orbit__field {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 360px;
+  height: 360px;
+  margin: -180px;
+  scale: 0.66;
+}
+
+@media (min-width: 640px) {
+  .ps-orbit__field {
+    scale: 0.86;
+  }
+}
+
+/* Bahn und Gegendrehung teilen einen Winkel: So stehen auch später
+   hinzugekommene Cover immer aufrecht. */
+@property --ps-angle {
+  syntax: '<angle>';
+  inherits: true;
+  initial-value: 0deg;
+}
+
+.ps-orbit__spin {
+  position: absolute;
+  inset: 0;
+  rotate: var(--ps-angle);
+  animation: ps-spin 48s linear infinite;
+}
+
+.ps-orbit__upright {
+  width: 100%;
+  height: 100%;
+  rotate: calc(var(--ps-angle) * -1);
+}
+
+.ps-orbit__disc {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 92px;
+  height: 92px;
+  margin: -46px;
+  border-radius: 50%;
+  background: repeating-radial-gradient(circle, #0e0706 0 2px, #24110b 2px 4px);
+  transform: scale(calc(1 + var(--st-bass) * 0.12));
+  box-shadow: 0 0 calc(24px + var(--st-bass) * 60px) rgba(240, 122, 60, 0.55);
+}
+
+@keyframes ps-spin {
+  to {
+    --ps-angle: 360deg;
+  }
+}
+
+/* Klangreise */
+.ps-journey {
+  position: relative;
+  height: clamp(330px, 92vw, 400px);
+  overflow: hidden;
+  border-radius: 28px;
+  background: #0d1416;
+  color: #f4f4f2;
+}
+
+.ps-journey__light {
+  position: absolute;
+  inset: -20%;
+  opacity: calc(0.75 + var(--st-level) * 0.25);
+  animation: ps-drift 14s ease-in-out infinite alternate;
+}
+
+@keyframes ps-drift {
+  to {
+    transform: translate(4%, -3%) scale(1.12);
+  }
+}
+
+.ps-journey__stop {
+  position: absolute;
+  left: -4px;
+  top: -4px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: 0 0 12px 2px rgba(255, 255, 255, 0.5);
+}
+
+.ps-journey__trail {
+  stroke-dasharray: 3 9;
+  animation: ps-trail 1.6s linear infinite;
+}
+
+.ps-journey__comet {
+  stroke-dasharray: 9 91;
+  animation: ps-comet 3.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+}
+
+.ps-journey--busy .ps-journey__comet {
+  animation-duration: 0.9s;
+}
+
+@keyframes ps-trail {
+  to {
+    stroke-dashoffset: -12;
+  }
+}
+
+@keyframes ps-comet {
+  from {
+    stroke-dashoffset: 9;
+  }
+  to {
+    stroke-dashoffset: -100;
+  }
+}
+
+/* Regeln: Coverwand */
+.ps-wall {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  background: #100f24;
+  color: #f4f4f2;
+}
+
+.ps-wall__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, 46px);
+  justify-content: space-between;
+  gap: 5px;
+  grid-auto-rows: max-content;
+  height: 46px;
+  overflow: hidden;
+  perspective: 500px;
+}
+
+@media (min-width: 640px) {
+  .ps-wall__grid {
+    height: 97px;
+  }
+}
+
+.ps-wall__scan {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(150, 152, 255, 0.4),
+    transparent
+  );
+  animation: ps-scan 900ms cubic-bezier(0.3, 0, 0.3, 1) both;
+}
+
+@keyframes ps-scan {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(320%);
+  }
+}
+
+/* Beschreiben: Stimmungslicht hinter dem Textfeld */
+.ps-mood {
+  position: relative;
+  overflow: hidden;
+  border-radius: 28px;
+  background: #100b12;
+  color: #f4f4f2;
+}
+
+.ps-mood__text {
+  display: block;
+  width: 100%;
+  resize: none;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 650 24px/1.3 var(--st-font-display);
+  letter-spacing: -0.02em;
+}
+
+.ps-mood__text:focus {
+  outline: none;
+}
+
+.ps-mood__text::placeholder {
+  color: rgba(255, 255, 255, 0.66);
+}
+
+.ps-mood:focus-within {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.55);
+}
+
+.ps-mood__blob {
+  position: absolute;
+  width: 78%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--ps-color), transparent);
+  transition: --ps-color 1200ms ease;
+  animation: ps-float var(--ps-speed, 12s) ease-in-out infinite alternate;
+}
+
+@property --ps-color {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: #333;
+}
+
+@keyframes ps-float {
+  from {
+    transform: translate(-12%, 8%) scale(0.9);
+  }
+  to {
+    transform: translate(18%, -14%) scale(1.25);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ps-orbit__spin,
+  .ps-journey__light,
+  .ps-journey__trail,
+  .ps-journey__comet,
+  .ps-wall__scan,
+  .ps-mood__blob {
+    animation: none;
+  }
+  .ps-wall__scan,
+  .ps-journey__comet {
+    display: none;
+  }
+  .ps-collage--live {
+    --ps-gap: 0px;
+  }
+  .ps-collage--live .ps-collage__tile[data-now='true'] > img,
+  .ps-orbit__disc {
+    transform: none;
+  }
+}

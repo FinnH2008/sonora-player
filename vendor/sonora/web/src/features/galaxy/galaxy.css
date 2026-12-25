@@ -1,0 +1,199 @@
+/* Musik-Galaxie: der Himmel füllt den ganzen Bildschirm, Kopfleiste und
+   Wiedergabeleiste schweben darüber. */
+.galaxy-stage {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  background: #040509;
+  color: var(--st-text);
+  animation: galaxy-in 0.5s ease-out both;
+}
+@keyframes galaxy-in {
+  from {
+    opacity: 0;
+  }
+}
+.galaxy-stage__space {
+  position: absolute;
+  inset: 0;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  outline: none;
+}
+.galaxy-stage__space:active {
+  cursor: grabbing;
+}
+.galaxy-stage__space:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--st-accent);
+}
+.galaxy-stage__space[data-drawing='true'] {
+  cursor: crosshair;
+}
+.galaxy-stage__space canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.galaxy-stage__layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.galaxy-region {
+  position: absolute;
+  left: 0;
+  top: 0;
+  opacity: 0;
+  font-size: 15px;
+  font-weight: 650;
+  white-space: nowrap;
+  text-shadow:
+    0 0 14px #040509,
+    0 0 5px #040509;
+}
+.galaxy-poles {
+  position: absolute;
+  inset-inline: 18px;
+  top: calc(env(safe-area-inset-top, 0px) + 76px);
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.galaxy-poles span:first-child {
+  color: #9dbbff;
+}
+.galaxy-poles span:last-child {
+  color: #ffa56e;
+}
+.galaxy-cover {
+  position: absolute;
+  left: -42px;
+  top: -42px;
+  width: 84px;
+  height: 84px;
+  opacity: 0;
+  will-change: transform;
+}
+.galaxy-cover > :first-child {
+  box-shadow:
+    0 0 0 1.5px rgba(255, 255, 255, 0.28),
+    0 0 34px rgba(150, 180, 255, 0.34);
+}
+.galaxy-cover[data-active='true'] > :first-child {
+  box-shadow:
+    0 0 0 3px #fff,
+    0 0 46px rgba(255, 190, 130, 0.7);
+}
+.galaxy-cover__name {
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  max-width: 170px;
+  opacity: var(--galaxy-name, 0);
+  margin-top: 6px;
+  overflow: hidden;
+  transform: translateX(-50%);
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow:
+    0 0 10px #000,
+    0 0 4px #000;
+}
+.galaxy-panel {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--st-dock-height) + 26px + env(safe-area-inset-bottom, 0px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: calc(100% - 20px);
+  max-width: 460px;
+  margin-inline: auto;
+  pointer-events: none;
+}
+.galaxy-panel > * {
+  pointer-events: auto;
+}
+@media (min-width: 1000px) {
+  .galaxy-panel {
+    inset-inline: 28px auto;
+    width: 420px;
+    align-items: flex-start;
+  }
+}
+.galaxy-tools {
+  display: flex;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 4px;
+}
+.galaxy-panel .galaxy-hint {
+  pointer-events: none;
+  font-size: 15px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(4, 5, 9, 0.62);
+}
+.galaxy-strip {
+  display: flex;
+  gap: 8px;
+  margin: 10px -14px 0;
+  padding: 5px 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.galaxy-strip__item {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  cursor: pointer;
+  border-radius: 12px;
+}
+.galaxy-strip__item[data-active='true'] {
+  box-shadow: 0 0 0 2.5px var(--st-accent);
+}
+.galaxy-empty {
+  position: absolute;
+  inset: 0 24px var(--st-dock-height);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  text-align: center;
+}
+.galaxy-seed {
+  width: 10px;
+  height: 10px;
+  margin-bottom: 34px;
+  border-radius: 50%;
+  background: #fff;
+  animation: galaxy-seed 2.4s ease-in-out infinite;
+}
+@keyframes galaxy-seed {
+  0%,
+  100% {
+    box-shadow:
+      0 0 12px 2px #ffd9b0,
+      0 0 60px 6px rgba(255, 130, 70, 0.35);
+    transform: scale(0.7);
+  }
+  50% {
+    box-shadow:
+      0 0 30px 8px #ffd9b0,
+      0 0 130px 40px rgba(110, 150, 255, 0.4);
+    transform: scale(1.25);
+  }
+}

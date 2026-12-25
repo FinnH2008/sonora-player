@@ -1,0 +1,92 @@
+/* Radio: ein Empfänger mit ziehbarer Senderskala. */
+.rd-set {
+  position: relative;
+  overflow: hidden;
+  border-radius: 30px;
+  background: #0c0c0f;
+  color: #f4f4f2;
+}
+
+.rd-set__light {
+  position: absolute;
+  inset: -30% -10% 0;
+  background: radial-gradient(60% 70% at 50% 30%, var(--rd-light), transparent);
+  opacity: calc(0.62 + var(--st-level) * 0.38);
+  pointer-events: none;
+}
+
+.rd-signal {
+  display: block;
+  width: 100%;
+  height: 120px;
+}
+
+.rd-dial {
+  position: relative;
+  height: 118px;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  background: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.12));
+}
+
+.rd-dial:active {
+  cursor: grabbing;
+}
+
+.rd-dial:has(input:focus-visible) {
+  outline: 2px solid #ffffff;
+  outline-offset: -4px;
+}
+
+.rd-dial__strip {
+  position: absolute;
+  inset: 0 auto 0 50%;
+  mask-image: none;
+}
+
+.rd-dial__ticks {
+  position: absolute;
+  top: 0;
+  height: 34px;
+  background:
+    repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.85) 0 2px,
+        transparent 2px 140px
+      )
+      0 0 / 100% 34px no-repeat,
+    repeating-linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.38) 0 1px,
+        transparent 1px 14px
+      )
+      0 0 / 100% 15px no-repeat;
+}
+
+.rd-dial__station {
+  position: absolute;
+  top: 40px;
+  width: 132px;
+  height: 56px;
+  margin-left: -66px;
+  cursor: pointer;
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.25;
+}
+
+.rd-dial__needle {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 3px;
+  height: 40px;
+  margin-left: -1.5px;
+  border-radius: 0 0 3px 3px;
+  background: #ff4d2e;
+  box-shadow: 0 0 calc(10px + var(--st-beat) * 16px) #ff4d2e;
+  pointer-events: none;
+}
