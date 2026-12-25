@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    branches: ['**']
+    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -9,17 +11,69 @@ permissions:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    env:
+      NDK: 27.2.12479018
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: 21
           cache: gradle
+      # Node, ffmpeg und SQLite ändern sich nur mit diesen Dateien.
+      - uses: actions/cache@v4
+        id: native
+        with:
+          path: |
+            app/src/main/jniLibs
+            build/node-host
+            build/sqlite/host/better_sqlite3.node
+          key: native-${{ hashFiles('scripts/fetch-node.mjs', 'scripts/build-*.sh', 'native/**', 'pnpm-lock.yaml') }}
+      - run: pnpm install --frozen-lockfile
+      - name: Node, SQLite und ffmpeg für Android
+        if: steps.native.outputs.cache-hit != 'true'
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK" > /dev/null
+          node scripts/fetch-node.mjs
+          scripts/build-native.sh host arm64-v8a x86_64
+          scripts/build-ffmpeg.sh arm64-v8a x86_64
+      - run: pnpm typecheck
+      - run: pnpm build
+      - run: pnpm test
       - run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: sonora-player-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      # Eine neue Fassung: `versionName` und `versionCode` erhöhen, dann `git tag v1.2.3` hochladen.
+      - name: Unterschreiben und veröffentlichen
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEYSTORE_BASE64: ${{ secrets.SONORA_KEYSTORE_BASE64 }}
+          SONORA_KEYSTORE_PASSWORD: ${{ secrets.SONORA_KEYSTORE_PASSWORD }}
+          SONORA_KEY_ALIAS: ${{ secrets.SONORA_KEY_ALIAS }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          grep -q "versionName = \"$version\"" app/build.gradle.kts || { echo "versionName passt nicht zu $GITHUB_REF_NAME"; exit 1; }
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Kein Schlüssel hinterlegt, also keine Veröffentlichung."
+            exit 0
+          fi
+          export SONORA_KEYSTORE="$RUNNER_TEMP/sonora.keystore"
+          base64 -d <<< "$KEYSTORE_BASE64" > "$SONORA_KEYSTORE"
+          ./gradlew --no-daemon assembleRelease
+          apk="$RUNNER_TEMP/Sonora-Android-$version.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$apk"
+          # Zieht der Tag nach, bleibt eine schon veröffentlichte Fassung, wie sie ist.
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag --title "Sonora $version" --generate-notes

@@ -1,46 +1,55 @@
 # Sonora Player
 
-Die Handy-Oberfläche von [Sonora](https://github.com/FinnH2008/Sonora---Audio) als eigenständige Android-App: gleiche Ansicht, gleiche Klangfilter, aber mit der Musik auf dem Gerät und ohne Server. Gedacht für alte Handys, die nur noch Musik abspielen sollen (Zielgeräte: Sony Xperia Z5 Compact und Samsung Galaxy XCover Pro).
+[Sonora](https://github.com/FinnH2008/Sonora) als eigenständige Android-App: dieselbe Oberfläche und dieselben Funktionen wie im Browser auf dem Handy, aber der Server steckt in der App und spielt die Musik vom Gerät. Gedacht für alte Handys, die nur noch Musik abspielen sollen (Zielgeräte: Sony Xperia Z5 Compact und Samsung Galaxy XCover Pro).
 
-Die App hat keine Internet-Berechtigung.
+## Installieren
 
-## Voraussetzungen
+Die neueste `Sonora-Android-….apk` von der [Release-Seite](https://github.com/FinnH2008/sonora-player/releases/latest) laden und öffnen. Voraussetzungen:
 
-- Android 6 oder neuer
+- Android 7 oder neuer, 64 Bit (arm64)
 - Android System WebView 111 oder neuer. Ist sie zu alt, sagt die App das beim Start.
 
-## Was geht
+Danach holt sich Sonora neue Fassungen selbst: kurz nach dem Start und dann alle sechs Stunden, nur im WLAN. Ab Android 12 werden sie still eingespielt, wenn die App nicht zu sehen ist und keine Musik läuft. Ältere Geräte fragen vor dem Einspielen nach, das schreibt Android vor. Einmalig muss „Unbekannte Apps installieren“ für Sonora erlaubt sein. Unter „Mehr“ lässt sich das abschalten oder von Hand anstoßen.
 
-- Startseite, Alben, Künstler, Titel, Ordner, Suche, Playlists, Sammlungen, Hörverlauf und Rückblick
-- Player mit Warteschlange, Klangfiltern und Songtexten aus `.lrc`-Dateien neben dem Titel (ab Android 11 nur, wenn Android den Zugriff erlaubt)
-- Steuerung über Benachrichtigung, Sperrbildschirm und Kopfhörertasten
-- Optional als Startbildschirm: Mehr → „Als Startbildschirm“
+## Was anders ist als im Browser
 
-Alles, was einen Server oder das Netz braucht, ist ausgeblendet: Internetradio, Party, Lautsprecher im Heimnetz, Wecker, Konto, Galaxie, KI-Playlists, Teilen und Herunterladen.
+- Musik aus dem Speicher und von der SD-Karte liest Sonora von selbst ein. Ein Konto braucht es nicht.
+- Die Klanganalyse läuft nur am Ladegerät.
+- `.lrc`-Dateien neben dem Titel zeigt Sonora ab Android 11 nur, wenn Android den Zugriff erlaubt. Songtexte aus dem Netz gehen immer.
+- Aus dem WLAN ist Sonora nur erreichbar, solange Party, Lautsprecher, Wecker oder DLNA es brauchen, und dann auch nur dafür.
+- Der Wecker spielt auf einem Lautsprecher im WLAN, wie in Sonora. Das Handy muss dafür an sein.
+- Die KI-Playlists brauchen Ollama auf einem Computer im Heimnetz. Für das Handy ist das Modell zu groß.
+- AirPlay und der Koffer aus der [Desktop-App](https://github.com/FinnH2008/sonora-desktop) fehlen, weil es sie auch in der Weboberfläche nicht gibt.
 
 Playlists, Favoriten und Verlauf liegen nur in der App. Beim Deinstallieren gehen sie verloren, die Musik bleibt erhalten.
 
 ## Aufbau
 
-- `web/build.mjs` baut die Oberfläche unverändert aus einem Sonora-Checkout und passt dabei nur die dort aufgelisteten Stellen an. Das Ergebnis liegt eingecheckt in `app/src/main/assets/www`, der Sonora-Stand in `SONORA_VERSION`.
-- `web/src/backend.ts` beantwortet die API-Aufrufe der Oberfläche direkt im Gerät.
-- `app/` zeigt die Oberfläche in einer WebView, liest Androids Medienindex und hält die Wiedergabe im Hintergrund am Leben.
+- `vendor/sonora` ist der unveränderte Quelltext von Sonora, der Stand steht in `VERSION.json`. `pnpm sync` holt einen neueren aus einem Checkout.
+- `src/engine` startet Sonora auf Node.js in einem eigenen Prozess der App. `without-icu.ts` ergänzt, was Node für Android fehlt.
+- `src/web` passt die wenigen Stellen der Oberfläche an, die auf dem Handy anders sind (`patches.ts`).
+- `app` zeigt die Oberfläche in einer WebView, hält die Wiedergabe im Hintergrund am Leben und kümmert sich um Musikordner, Wecker und Updates.
+- `native` und `scripts` bauen SQLite und ffmpeg für Android und laden Node.js.
 
 ## Bauen
 
-Benötigt JDK 17 oder neuer und das Android-SDK (Plattform 35):
+Benötigt Linux, Node.js 22, pnpm, JDK 17 oder neuer, CMake und das Android-SDK mit Plattform 35 und NDK 27.2.12479018:
 
 ```sh
+pnpm install
+node scripts/fetch-node.mjs
+scripts/build-native.sh host arm64-v8a x86_64
+scripts/build-ffmpeg.sh arm64-v8a x86_64
+pnpm build && pnpm typecheck && pnpm test
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
-Oberfläche erneuern, etwa nach einem Sonora-Update (Node.js 22, Sonora daneben ausgecheckt und dort `pnpm install` ausgeführt):
+## Neue Fassung veröffentlichen
 
-```sh
-node web/build.mjs ../Sonora---Audio
-node web/test.mjs ../Sonora---Audio
-```
+`versionName` und `versionCode` in `app/build.gradle.kts` erhöhen, `CHANGELOG.md` ergänzen und einen Tag wie `v0.3.1` hochladen. Den Rest macht GitHub Actions. Dafür müssen drei Secrets im Repository liegen: `SONORA_KEYSTORE_BASE64`, `SONORA_KEYSTORE_PASSWORD` und `SONORA_KEY_ALIAS`.
+
+Alle Fassungen brauchen denselben Schlüssel. Geht er verloren, nimmt kein Handy mehr ein Update an.
 
 ## Lizenz
 
-AGPL-3.0-only, wie Sonora. Lizenzen der enthaltenen Bibliotheken stehen in Sonoras `THIRD-PARTY.md`, die der Schriften in `app/src/main/assets/www/fonts`.
+AGPL-3.0-only, wie Sonora. Die Lizenzen der enthaltenen Programme und Pakete stehen in `THIRD-PARTY.txt`.
