@@ -31,9 +31,11 @@ fetch lame-3.100 "ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da
 fetch opus-1.5.2 "9480e329e989f70d69886ded470c7f8cfe6c0667cc4196d4837ac9e668fb7404" https://codeload.github.com/xiph/opus/tar.gz/refs/tags/v1.5.2
 
 for abi in "$@"; do
+  extra=()
   case "$abi" in
     arm64-v8a) triple=aarch64-linux-android arch=aarch64 ;;
-    x86_64) triple=x86_64-linux-android arch=x86_64 ;;
+    # Nur für den Emulator, darum ohne handgeschriebenen Assembler (bräuchte nasm).
+    x86_64) triple=x86_64-linux-android arch=x86_64 extra=(--disable-x86asm) ;;
     *) echo "Unbekannt: $abi" >&2; exit 1 ;;
   esac
   export CC="$bin/$triple$api-clang" CXX="$bin/$triple$api-clang++" AR="$bin/llvm-ar" RANLIB="$bin/llvm-ranlib" STRIP="$bin/llvm-strip"
@@ -62,7 +64,7 @@ for abi in "$@"; do
       --cc="$CC" --cxx="$CXX" --ar="$AR" --ranlib="$RANLIB" --strip="$STRIP" --nm="$bin/llvm-nm" \
       --pkg-config="${PKG_CONFIG:-pkg-config}" --pkg-config-flags=--static \
       --extra-cflags="-I$prefix/include" --extra-ldflags="-L$prefix/lib" --extra-libs="-lm" \
-      --disable-everything --disable-autodetect --disable-doc --disable-ffplay --disable-network --disable-debug \
+      "${extra[@]}" --disable-everything --disable-autodetect --disable-doc --disable-ffplay --disable-network --disable-debug \
       --disable-avdevice --enable-zlib --enable-libmp3lame --enable-libopus \
       --enable-protocol=file,pipe \
       --enable-demuxer="$(pick demuxers '^(aac|ac3|aiff|amr|ape|asf|asf_o|au|caf|dsf|iff|dts|eac3|flac|matroska|mov|mp3|mpc|mpc8|ogg|pcm_.*|tak|tta|voc|w64|wav|wsd|wv|xwma|image2|image2pipe|image_.*|gif|mpegts|ffmetadata|concat)$')" \
