@@ -57,7 +57,7 @@ jobs:
           name: sonora-player-debug
           path: app/build/outputs/apk/debug/app-debug.apk
 
-      # Eine neue Fassung: `versionName` und `versionCode` erhöhen, dann `git tag v1.2.3` hochladen.
+      # Eine neue Fassung: `versionName` und `versionCode` erhöhen, dann ein Release mit dem Tag `v1.2.3` anlegen.
       - name: Unterschreiben und veröffentlichen
         if: startsWith(github.ref, 'refs/tags/v')
         env:
@@ -77,5 +77,12 @@ jobs:
           ./gradlew --no-daemon assembleRelease
           apk="$RUNNER_TEMP/Sonora-Android-$version.apk"
           cp app/build/outputs/apk/release/app-release.apk "$apk"
-          # Zieht der Tag nach, bleibt eine schon veröffentlichte Fassung, wie sie ist.
-          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" "$apk" --verify-tag --title "Sonora $version" --generate-notes
+          # Das Release gibt es schon, wenn der Tag auf der Release-Seite entstanden ist.
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 ||
+            gh release create "$GITHUB_REF_NAME" --verify-tag --title "Sonora $version" --generate-notes
+          # Eine schon veröffentlichte Datei bleibt, wie sie ist.
+          if gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | grep -qx "Sonora-Android-$version.apk"; then
+            echo "Die APK hängt schon am Release."
+          else
+            gh release upload "$GITHUB_REF_NAME" "$apk"
+          fi

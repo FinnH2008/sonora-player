@@ -46,7 +46,7 @@ pnpm build && pnpm typecheck && pnpm test
 
 ## Neue Fassung veröffentlichen
 
-`versionName` und `versionCode` in `app/build.gradle.kts` erhöhen, `CHANGELOG.md` ergänzen und einen Tag wie `v0.3.1` hochladen. Den Rest macht GitHub Actions. Dafür müssen drei Secrets im Repository liegen: `SONORA_KEYSTORE_BASE64`, `SONORA_KEYSTORE_PASSWORD` und `SONORA_KEY_ALIAS`.
+`versionName` und `versionCode` in `app/build.gradle.kts` erhöhen, `CHANGELOG.md` ergänzen und auf der Release-Seite ein Release mit einem neuen Tag wie `v0.3.1` anlegen. GitHub Actions baut und unterschreibt die APK und hängt sie nach etwa zehn Minuten an. Dafür müssen drei Secrets im Repository liegen: `SONORA_KEYSTORE_BASE64`, `SONORA_KEYSTORE_PASSWORD` und `SONORA_KEY_ALIAS`.
 
 Alle Fassungen brauchen denselben Schlüssel. Geht er verloren, nimmt kein Handy mehr ein Update an.
 
