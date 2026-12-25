@@ -36,8 +36,8 @@ class MusicFolders(private val context: Context) {
         context.contentResolver.query(
             Media.EXTERNAL_CONTENT_URI, arrayOf(Media.DATA), "${Media.IS_MUSIC} != 0", null, null,
         )?.use { cursor ->
-            generateSequence { if (cursor.moveToNext()) cursor.getString(0) else null }
-                .mapNotNull(::topFolder).toSortedSet()
+            generateSequence { if (cursor.moveToNext()) cursor.getString(0).orEmpty() else null }
+                .filterNot(::isPrivate).mapNotNull(::topFolder).toSortedSet()
         }.orEmpty()
     } catch (e: RuntimeException) {
         // Z. B. SD-Karte wird gerade ausgehängt oder die Berechtigung wurde entzogen.
@@ -50,6 +50,9 @@ class MusicFolders(private val context: Context) {
         else Manifest.permission.READ_EXTERNAL_STORAGE
 
         private val VOLUME = Regex("^/storage/(?:emulated/\\d+|[^/]+)")
+
+        /** Ordner von Apps, auch der eigene Koffer: Den kennt der Kern schon. */
+        fun isPrivate(path: String) = path.isEmpty() || "/Android/data/" in path
 
         /** Der oberste Ordner auf Speicher oder SD-Karte, etwa /storage/emulated/0/Music. */
         fun topFolder(path: String): String? {

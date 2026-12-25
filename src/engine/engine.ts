@@ -1,5 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import fs from 'node:fs';
+import type {
+  IncomingMessage,
+  RequestListener,
+  ServerResponse,
+} from 'node:http';
 import net, { type AddressInfo } from 'node:net';
 import path from 'node:path';
 import { parseEnvConfig } from '@sonora/core';
@@ -12,6 +17,8 @@ import {
   startSonora,
 } from '../../vendor/sonora/server/src/runtime.js';
 import { addFolder } from './folders.js';
+import { Koffer } from './koffer/koffer.js';
+import { KOFFER, kofferRoutes } from './koffer/routes.js';
 import { HomeNetwork } from './home-network.js';
 import { playable } from './playable.js';
 import type { FromEngine } from './protocol.js';
@@ -58,7 +65,10 @@ async function findPort(): Promise<number> {
 }
 
 /** Ein Konto gibt es nur, weil Sonora eines erwartet. Niemand meldet sich an. */
-function signIn({ db, repos }: SonoraRuntime): string {
+function signIn({ db, repos }: SonoraRuntime): {
+  token: string;
+  ownerId: string;
+} {
   const owner =
     repos.users.listUsers().find(({ roleName }) => roleName === 'admin') ??
     repos.users.createUser({
@@ -74,7 +84,7 @@ function signIn({ db, repos }: SonoraRuntime): string {
     tokenHash,
     expiresAt: new Date(Date.now() + YEAR_MS).toISOString(),
   });
-  return rawToken;
+  return { token: rawToken, ownerId: owner.id };
 }
 
 export interface EngineOptions {
@@ -91,6 +101,7 @@ export interface Engine {
   /** Nimmt neue Ordner auf und liest alles neu ein. */
   readMusic: (folders: readonly string[]) => void;
   setCharging: (value: boolean) => Promise<void>;
+  koffer: Koffer;
   close: () => Promise<void>;
 }
 
@@ -124,7 +135,7 @@ export async function startEngine(
   );
   const { app, db, repos } = runtime;
   const { port } = app.server.address() as AddressInfo;
-  const token = signIn(runtime);
+  const { token, ownerId } = signIn(runtime);
   const home = new HomeNetwork(app);
 
   const scan = async (libraryId: string): Promise<void> => {
@@ -139,6 +150,15 @@ export async function startEngine(
       }
     }
   };
+
+  const koffer = new Koffer({
+    runtime,
+    ownerId,
+    file: inside('koffer.json'),
+    scan,
+    send,
+  });
+  const answerKoffer = kofferRoutes(koffer, token);
 
   // Lautsprecher und Gäste brauchen einen Zugang von außen. Er geht auf, sobald
   // eine Party, ein Wecker oder eine Wiedergabe im Heimnetz ihn verlangt.
@@ -211,12 +231,20 @@ export async function startEngine(
       console.warn('Stand nicht lesbar:', error);
     }
   }, LOOK_EVERY_MS);
-  // Lautsprecher holen sich den Titel gleich nach dem Befehl selbst ab.
-  app.server.prependListener('request', (request) => {
+  // Nach dem Start nimmt Sonora keine Adressen und Haken mehr an, also davor.
+  const answerSonora = app.server.listeners('request') as RequestListener[];
+  app.server.removeAllListeners('request');
+  app.server.on('request', (request: IncomingMessage, response: ServerResponse) => {
     const { method, url = '' } = request;
+    if (url.startsWith(KOFFER)) {
+      answerKoffer(request, response);
+      return;
+    }
+    // Lautsprecher holen sich den Titel gleich nach dem Befehl selbst ab.
     if (method !== 'GET' && NEEDS_HOME.test(url)) void home.open();
     const trackId = /^\/api\/stream\/([^/?]+)/.exec(url)?.[1];
     if (trackId && needsConversion(trackId)) request.url = playable(url);
+    for (const answer of answerSonora) answer(request, response);
   });
 
   return {
@@ -237,9 +265,11 @@ export async function startEngine(
       isCharging = value;
       return analyze(value);
     },
+    koffer,
     close: async () => {
       clearInterval(timer);
       home.close();
+      koffer.close();
       await runtime.close();
     },
   };

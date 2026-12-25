@@ -12,6 +12,12 @@
     <string name="allow_install">Erlaube Sonora, Updates zu installieren.</string>
     <string name="channel_alarm">Wecker</string>
     <string name="alarm_running">Der Wecker spielt</string>
+    <string name="channel_koffer">Koffer</string>
+    <string name="koffer_loading">Koffer lädt Musik</string>
+    <plurals name="koffer_left">
+        <item quantity="one">Noch %d Titel</item>
+        <item quantity="other">Noch %d Titel</item>
+    </plurals>
     <string name="channel_playback">Wiedergabe</string>
     <string name="play">Abspielen</string>
     <string name="pause">Pause</string>

@@ -34,11 +34,14 @@ class Engine(private val context: Context, private val folders: MusicFolders) {
     var onReady: ((EngineAddress) -> Unit)? = null
     var onMusicChanged: (() -> Unit)? = null
     var onAlarm: ((Long?) -> Unit)? = null
+    /** So viele Titel fehlen dem Koffer noch, null = er lädt nicht. */
+    var onLoading: ((Int?) -> Unit)? = null
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
     private var isStarted = false
     @Volatile private var line: LocalSocket? = null
+    @Volatile private var isNetworkFree = false
 
     fun start() {
         if (isStarted) return
@@ -51,6 +54,11 @@ class Engine(private val context: Context, private val folders: MusicFolders) {
         }
         val filter = IntentFilter(Intent.ACTION_POWER_CONNECTED).apply { addAction(Intent.ACTION_POWER_DISCONNECTED) }
         context.registerReceiver(power, filter)
+        Koffer.observePlaces(context, ::sendPlaces)
+        Koffer.observeNetwork(context) {
+            isNetworkFree = it
+            sendNetwork()
+        }
     }
 
     /** Danach meldet Android neue Musik von selbst. */
@@ -88,13 +96,18 @@ class Engine(private val context: Context, private val folders: MusicFolders) {
                     Log.w("Sonora", "Leitung zum Kern unterbrochen", e)
                 }
                 line = null
-                main.post { address = null }
+                main.post {
+                    address = null
+                    onLoading?.invoke(null)
+                }
             }
         }
     }
 
     private fun read(socket: LocalSocket) = socket.use {
         line = socket
+        sendNetwork()
+        sendPlaces()
         sendMusic()
         sendCharging(null)
         socket.inputStream.bufferedReader().forEachLine { text ->
@@ -111,12 +124,24 @@ class Engine(private val context: Context, private val folders: MusicFolders) {
             }
             "changed" -> onMusicChanged?.invoke()
             "alarm" -> onAlarm?.invoke(if (message.isNull("at")) null else message.getLong("at"))
+            "loading" -> onLoading?.invoke(if (message.isNull("left")) null else message.getInt("left"))
         }
     }
 
     private fun sendMusic() = worker.execute {
         if (!folders.hasPermission()) return@execute
         send(JSONObject().put("type", "music").put("folders", JSONArray(folders.find().toList())))
+    }
+
+    private fun sendPlaces() = worker.execute {
+        val places = Koffer.places(context).map { (name, folder) ->
+            JSONObject().put("path", folder.path).put("name", name)
+        }
+        send(JSONObject().put("type", "places").put("places", JSONArray(places)))
+    }
+
+    private fun sendNetwork() = worker.execute {
+        send(JSONObject().put("type", "network").put("isFree", isNetworkFree))
     }
 
     private fun sendCharging(event: Intent?) {

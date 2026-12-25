@@ -1,6 +1,6 @@
 {
   "name": "sonora-player",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "Sonora für Android: Musik vom Handy mit der ganzen Weboberfläche",
   "license": "AGPL-3.0-only",

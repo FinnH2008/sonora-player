@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.4.0
+
+- Der Koffer: Unter „Mehr“ lädst du Alben, Playlists, Favoriten und einzelne Titel von deinem Sonora-Server aufs Handy. Sie liegen dort als Dateien, samt Cover und Songtext, und spielen ohne Netz.
+- Gepackte Playlists und Favoriten gleichen sich mit dem Server ab, solange Sonora läuft.
+- Geladen wird nur im WLAN, auf Wunsch auf die SD-Karte und platzsparend als Opus.
+
 ## 0.3.0
 
 - In der App läuft jetzt das echte Sonora statt eines Nachbaus. Damit sieht alles aus wie die Weboberfläche auf dem Handy und kann dasselbe: Radio, Party, Lautsprecher im WLAN, Wecker, Galaxie, Songtexte aus dem Netz, Playlists für Feste, Album prüfen, Rückblick und die ganze Verwaltung.

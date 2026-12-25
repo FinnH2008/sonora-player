@@ -76,7 +76,7 @@ class Updater(private val context: Context, private val feed: String = FEED) {
     var onChange: (() -> Unit)? = null
     /** Ist die App gerade zu sehen, und läuft Musik? */
     var isVisible = false
-    var isPlaying: () -> Boolean = { false }
+    var isBusy: () -> Boolean = { false }
 
     var isAutomatic: Boolean
         get() = settings.getBoolean("automatic", true)
@@ -181,7 +181,7 @@ class Updater(private val context: Context, private val feed: String = FEED) {
 
     /** Spielt ein, wenn es niemanden stört. Aufgerufen, wenn sich Sichtbarkeit oder Wiedergabe ändern. */
     fun installWhenIdle() {
-        if (status != "ready" || !isAutomatic || isPlaying()) return
+        if (status != "ready" || !isAutomatic || isBusy()) return
         val silent = Build.VERSION.SDK_INT >= 31 && context.packageManager.canRequestPackageInstalls()
         if (silent == isVisible) return
         if (!silent) {

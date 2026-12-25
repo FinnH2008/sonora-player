@@ -98,7 +98,7 @@ class PlayerTest {
     @Test
     fun `lädt eine neue Fassung und prüft sie`() {
         val updater = release("99.0.0")
-        updater.isPlaying = { true }
+        updater.isBusy = { true }
         updater.lookNow(manual = true)
         val state = updater.await("ready")
         assertEquals("99.0.0", state.getString("version"))
@@ -124,7 +124,7 @@ class PlayerTest {
     fun `spielt erst ein, wenn keine Musik läuft`() {
         var playing = true
         val updater = release("99.0.0")
-        updater.isPlaying = { playing }
+        updater.isBusy = { playing }
         updater.isVisible = true
         updater.lookNow(manual = true)
         updater.await("ready")
@@ -152,6 +152,31 @@ class PlayerTest {
         assertEquals("/storage/emulated/0/Music", MusicFolders.topFolder("/storage/emulated/0/Music/A/1.mp3"))
         assertEquals("/storage/1A2B-3C4D/Musik", MusicFolders.topFolder("/storage/1A2B-3C4D/Musik/1.mp3"))
         assertEquals("/storage/1A2B-3C4D", MusicFolders.topFolder("/storage/1A2B-3C4D/1.mp3"))
+    }
+
+    @Test
+    fun `überlässt den Koffer dem Kern`() {
+        assertTrue(MusicFolders.isPrivate("/storage/1A2B-3C4D/Android/data/app.sonora.player/files/Koffer/A/1.mp3"))
+        assertFalse(MusicFolders.isPrivate("/storage/emulated/0/Music/Android/1.mp3"))
+        val folders = listOf("a", "b", "c").map(::File)
+        assertEquals(listOf("Handyspeicher", "SD-Karte"), Koffer.name(folders.take(2)).map { it.first })
+        assertEquals(listOf("Handyspeicher", "SD-Karte 1", "SD-Karte 2"), Koffer.name(folders).map { it.first })
+    }
+
+    @Test
+    fun `hält das Handy wach, solange der Koffer lädt`() {
+        KofferService.update(app, 2)
+        assertTrue(KofferService.isLoading)
+        assertEquals(KofferService::class.java.name, shadowOf(app).nextStartedService.component!!.className)
+        val service = Robolectric.buildService(KofferService::class.java).create()
+        assertEquals("Noch 2 Titel", shadowOf(shadowOf(service.get()).lastForegroundNotification).contentText)
+        KofferService.update(app, 1)
+        assertNull(shadowOf(app).nextStartedService)
+        assertFalse(shadowOf(service.get()).isStoppedBySelf)
+        KofferService.update(app, null)
+        assertTrue(shadowOf(service.get()).isStoppedBySelf)
+        assertFalse(KofferService.isLoading)
+        service.destroy()
     }
 
     @Test

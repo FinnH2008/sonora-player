@@ -50,8 +50,20 @@ readline.createInterface({ input: line }).on('line', (text) => {
   const message = JSON.parse(text) as ToEngine;
   void engine
     .then(async (running) => {
-      if (message.type === 'music') running.readMusic(message.folders);
-      else await running.setCharging(message.value);
+      switch (message.type) {
+        case 'music':
+          running.readMusic(message.folders);
+          break;
+        case 'charging':
+          await running.setCharging(message.value);
+          break;
+        case 'places':
+          running.koffer.setPlaces(message.places);
+          break;
+        case 'network':
+          running.koffer.setNetwork(message.isFree);
+          break;
+      }
     })
     .catch((error: unknown) => {
       console.error('Kern:', error);
